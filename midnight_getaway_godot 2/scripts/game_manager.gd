@@ -1,0 +1,320 @@
+extends Node3D
+
+## Main game loop, HUD controller, camera switcher, pursuit/bust logic,
+## destructible pedestrian combo/hitstop hooks, and optional AudioStreamGenerator
+## sound (strictly OFF by default).
+
+@onready var city_builder: CityBuilder = $CityBuilder
+@onready var ped_manager: PedestrianManager = $PedestrianManager
+@onready var player: CarController = $PlayerCar
+@onready var cop: PatrolAI = $PatrolCar
+@onready var chase_cam: Camera3D = $ChaseCam
+
+@onready var time_label: Label = $HUD/TopLeft/Stats/TimeVal
+@onready var score_label: Label = $HUD/TopLeft/Stats/ScoreVal
+@onready var best_label: Label = $HUD/TopLeft/Stats/BestVal
+@onready var hits_label: Label = $HUD/TopLeft/Stats/HitsVal
+@onready var combo_label: Label = $HUD/ComboPopup
+@onready var speed_label: Label = $HUD/BottomLeft/VBox/SpeedRow/SpeedNum
+@onready var badge_label: Label = $HUD/BottomLeft/VBox/Badge
+@onready var dist_label: Label = $HUD/BottomRight/VBox/ThreatHead/DistVal
+@onready var bust_bar: ProgressBar = $HUD/BottomRight/VBox/BustBar
+@onready var bust_pct: Label = $HUD/BottomRight/VBox/BustPct
+@onready var sound_btn: Button = $HUD/TopRight/SoundBtn
+@onready var cam_btn: Button = $HUD/TopRight/CamBtn
+@onready var restart_btn: Button = $HUD/TopRight/RestartBtn
+@onready var start_panel: Control = $HUD/StartOverlay
+@onready var start_btn: Button = $HUD/StartOverlay/Card/StartBtn
+@onready var gameover_panel: Control = $HUD/GameOverOverlay
+@onready var go_summary: Label = $HUD/GameOverOverlay/Card/Summary
+@onready var retry_btn: Button = $HUD/GameOverOverlay/Card/RetryBtn
+
+var game_state: String = "menu" # "menu" | "playing" | "gameover"
+var elapsed: float = 0.0
+var score: float = 0.0
+var best_score: int = 0
+var top_mph: int = 0
+var bust_meter: float = 0.0
+var near_miss_cooldown: float = 0.0
+var cam_shake: float = 0.0
+var orbit_time: float = 0.0
+var combo_popup_timer: float = 0.0
+var hitstop_timer: float = 0.0
+
+var cam_modes := [
+	{"name": "CHASE", "dist": 11.5, "height": 5.2, "look": 5.5},
+	{"name": "CLOSE", "dist": 7.8,  "height": 3.4, "look": 4.5},
+	{"name": "LOW",   "dist": 9.8,  "height": 2.3, "look": 7.5},
+]
+var cam_mode_idx: int = 0
+
+# Optional procedural sound — strictly OFF by default
+var sound_enabled: bool = false
+var audio_player: AudioStreamPlayer
+var audio_playback: AudioStreamGeneratorPlayback
+var audio_sample_rate: float = 22050.0
+var eng_phase: float = 0.0
+var siren_phase: float = 0.0
+var siren_lfo: float = 0.0
+var crunch_env: float = 0.0
+
+func _ready() -> void:
+	var colliders: Array[AABB] = city_builder.build_city()
+	player.colliders = colliders
+	cop.colliders = colliders
+	cop.target_car = player
+
+	ped_manager.player_car = player
+	ped_manager.cop_car = cop
+	ped_manager.pedestrian_struck.connect(_on_pedestrian_struck)
+
+	sound_btn.pressed.connect(_toggle_sound)
+	cam_btn.pressed.connect(_switch_camera)
+	restart_btn.pressed.connect(_start_game)
+	start_btn.pressed.connect(_start_game)
+	retry_btn.pressed.connect(_start_game)
+
+	_update_sound_button()
+	_reset_entities()
+
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed("restart"):
+		_start_game()
+	elif event.is_action_pressed("toggle_sound"):
+		_toggle_sound()
+	elif event.is_action_pressed("switch_camera"):
+		_switch_camera()
+
+func _toggle_sound() -> void:
+	sound_enabled = not sound_enabled
+	if sound_enabled and audio_player == null:
+		audio_player = AudioStreamPlayer.new()
+		var gen := AudioStreamGenerator.new()
+		gen.mix_rate = audio_sample_rate
+		gen.buffer_length = 0.1
+		audio_player.stream = gen
+		add_child(audio_player)
+		audio_player.play()
+		audio_playback = audio_player.get_stream_playback() as AudioStreamGeneratorPlayback
+	elif audio_player != null:
+		if sound_enabled and not audio_player.playing:
+			audio_player.play()
+			audio_playback = audio_player.get_stream_playback() as AudioStreamGeneratorPlayback
+		elif not sound_enabled and audio_player.playing:
+			audio_player.stop()
+	_update_sound_button()
+
+func _update_sound_button() -> void:
+	sound_btn.text = "SOUND ON" if sound_enabled else "SOUND OFF"
+
+func _switch_camera() -> void:
+	cam_mode_idx = (cam_mode_idx + 1) % cam_modes.size()
+	cam_btn.text = "CAM: %s" % cam_modes[cam_mode_idx]["name"]
+
+func _reset_entities() -> void:
+	player.reset_pose(Vector3(12.0, 0.0, -30.0), PI * 0.5)
+	cop.reset_pose(Vector3(-12.0, 0.0, -30.0), PI * 0.5)
+	ped_manager.respawn_all()
+	elapsed = 0.0
+	score = 0.0
+	top_mph = 0
+	bust_meter = 0.0
+	near_miss_cooldown = 0.0
+	cam_shake = 0.0
+	combo_popup_timer = 0.0
+	hitstop_timer = 0.0
+	Engine.time_scale = 1.0
+	combo_label.visible = false
+	_update_hud(24.0)
+
+func _start_game() -> void:
+	_reset_entities()
+	game_state = "playing"
+	start_panel.visible = false
+	gameover_panel.visible = false
+
+func _on_pedestrian_struck(points: int, combo: int, is_shatter: bool, by_player: bool) -> void:
+	if game_state != "playing":
+		return
+	if by_player:
+		score += float(points)
+		var tag: String = "SHATTER!" if is_shatter else "SPLAT!"
+		combo_label.text = "COMBO x%d  %s  +%d" % [maxi(1, combo), tag, points] if combo >= 2 else "%s  +%d" % [tag, points]
+		combo_label.visible = true
+		combo_popup_timer = 1.45
+		cam_shake = minf(1.0, cam_shake + (0.48 if is_shatter else 0.22))
+		crunch_env = 1.0 if is_shatter else 0.55
+		# Brief arcade hitstop pulse on high-speed shatter
+		if is_shatter:
+			hitstop_timer = 0.045
+			Engine.time_scale = 0.22
+	else:
+		crunch_env = maxf(crunch_env, 0.35)
+
+func _process(delta: float) -> void:
+	if hitstop_timer > 0.0:
+		# Use unscaled frame step so hitstop finishes crisply
+		hitstop_timer -= delta / maxf(Engine.time_scale, 0.05)
+		if hitstop_timer <= 0.0:
+			Engine.time_scale = 1.0
+
+	if combo_popup_timer > 0.0:
+		combo_popup_timer -= delta
+		if combo_popup_timer <= 0.0:
+			combo_label.visible = false
+
+func _physics_process(delta: float) -> void:
+	var dist: float = Vector2(player.global_position.x - cop.global_position.x, player.global_position.z - cop.global_position.z).length()
+
+	if game_state == "playing":
+		elapsed += delta
+		var accel: float = Input.get_action_strength("move_forward") - Input.get_action_strength("move_back")
+		var steer: float = Input.get_action_strength("steer_left") - Input.get_action_strength("steer_right")
+		var drift: bool = Input.is_action_pressed("handbrake")
+
+		player.step_drive(delta, accel, steer, drift)
+		dist = cop.step_ai(delta)
+		dist = _handle_pursuit(delta, dist)
+		_update_hud(dist)
+	else:
+		cop.update_lightbar(delta, dist)
+
+	_update_camera(delta)
+	_fill_audio_buffer(dist)
+
+func _handle_pursuit(delta: float, dist: float) -> float:
+	var diff: Vector3 = player.global_position - cop.global_position
+	var flat_dist: float = Vector2(diff.x, diff.z).length()
+	var min_sep: float = 3.25
+	var bumped: bool = false
+
+	if flat_dist < min_sep and flat_dist > 0.001:
+		var nx: float = diff.x / flat_dist
+		var nz: float = diff.z / flat_dist
+		var overlap: float = min_sep - flat_dist
+		player.global_position.x += nx * overlap * 0.5
+		player.global_position.z += nz * overlap * 0.5
+		cop.global_position.x -= nx * overlap * 0.5
+		cop.global_position.z -= nz * overlap * 0.5
+		player.velocity.x += nx * 4.5
+		player.velocity.z += nz * 4.5
+		cop.velocity.x -= nx * 3.0
+		cop.velocity.z -= nz * 3.0
+		cam_shake = minf(1.0, cam_shake + 0.55)
+		bumped = true
+
+	if player.last_hit_strength > 6.0:
+		cam_shake = minf(0.8, cam_shake + 0.25)
+
+	if bumped:
+		bust_meter += 22.0
+	elif flat_dist < 8.5:
+		bust_meter += (1.0 - flat_dist / 8.5) * 34.0 * delta
+	elif flat_dist > 11.0:
+		bust_meter = maxf(0.0, bust_meter - 14.0 * delta)
+
+	if near_miss_cooldown > 0.0:
+		near_miss_cooldown -= delta
+	if flat_dist < 6.5 and absf(player.forward_speed) > 18.0 and near_miss_cooldown <= 0.0:
+		score += 120.0
+		near_miss_cooldown = 3.0
+
+	score += delta * (10.0 + absf(player.forward_speed) * 1.45 + (35.0 if player.is_drifting else 0.0))
+
+	if bust_meter >= 100.0:
+		bust_meter = 100.0
+		_trigger_game_over()
+
+	return flat_dist
+
+func _trigger_game_over() -> void:
+	game_state = "gameover"
+	Engine.time_scale = 1.0
+	var final_score: int = int(floor(score))
+	if final_score > best_score:
+		best_score = final_score
+	best_label.text = str(best_score)
+	var mins: int = int(elapsed) / 60
+	var secs: int = int(elapsed) % 60
+	go_summary.text = "Survived %02d:%02d  |  Score %d  |  Hits %d  |  Top %d MPH" % [mins, secs, final_score, ped_manager.get_total_hits(), top_mph]
+	gameover_panel.visible = true
+
+func _update_hud(dist: float) -> void:
+	var mins: int = int(elapsed) / 60
+	var secs: int = int(elapsed) % 60
+	time_label.text = "%02d:%02d" % [mins, secs]
+	score_label.text = str(int(floor(score)))
+	best_label.text = str(maxi(best_score, int(floor(score))))
+	hits_label.text = "HITS %d" % ped_manager.get_total_hits()
+
+	var mph: int = player.get_speed_mph()
+	speed_label.text = str(mph)
+	if mph > top_mph:
+		top_mph = mph
+
+	if player.is_drifting and absf(player.forward_speed) > 8.0:
+		badge_label.text = "DRIFT"
+		badge_label.visible = true
+	elif dist < 13.0 and game_state == "playing":
+		badge_label.text = "DANGER"
+		badge_label.visible = true
+	else:
+		badge_label.visible = false
+
+	dist_label.text = "%d m" % roundi(dist)
+	bust_bar.value = clampf(bust_meter, 0.0, 100.0)
+	bust_pct.text = "%d%%" % roundi(bust_meter)
+
+func _update_camera(delta: float) -> void:
+	if game_state == "menu":
+		orbit_time += delta * 0.28
+		chase_cam.global_position = Vector3(
+			player.global_position.x - 10.0 + cos(orbit_time) * 20.0,
+			5.8 + sin(orbit_time * 1.4) * 1.0,
+			player.global_position.z + sin(orbit_time) * 18.0
+		)
+		chase_cam.look_at(Vector3(player.global_position.x - 6.0, 1.0, player.global_position.z), Vector3.UP)
+		return
+
+	var mode: Dictionary = cam_modes[cam_mode_idx]
+	var fwd := Vector3(sin(player.yaw), 0.0, cos(player.yaw))
+	var zoom: float = minf(2.6, absf(player.forward_speed) * 0.075)
+	var target_pos: Vector3 = player.global_position - fwd * (float(mode["dist"]) + zoom) + Vector3(0.0, float(mode["height"]) + zoom * 0.25, 0.0)
+	chase_cam.global_position = chase_cam.global_position.lerp(target_pos, minf(1.0, delta * 6.5))
+
+	if cam_shake > 0.0:
+		chase_cam.global_position.x += randf_range(-0.4, 0.4) * cam_shake
+		chase_cam.global_position.y += randf_range(-0.25, 0.25) * cam_shake
+		cam_shake = maxf(0.0, cam_shake - delta * 2.8)
+
+	var look_tgt: Vector3 = player.global_position + fwd * float(mode["look"]) + Vector3(0.0, 1.1, 0.0)
+	chase_cam.look_at(look_tgt, Vector3.UP)
+
+func _fill_audio_buffer(cop_dist: float) -> void:
+	if not sound_enabled or game_state != "playing" or audio_playback == null:
+		return
+	var frames: int = audio_playback.get_frames_available()
+	if frames <= 0:
+		return
+	var speed_norm: float = clampf(absf(player.forward_speed) / 34.0, 0.0, 1.0)
+	var eng_freq: float = 55.0 + speed_norm * 130.0
+	var siren_vol: float = maxf(0.0, 1.0 - cop_dist / 90.0) * 0.06
+	var lfo_rate: float = 6.5 if cop_dist < 22.0 else 3.2
+
+	for _i in range(frames):
+		eng_phase = fmod(eng_phase + eng_freq / audio_sample_rate, 1.0)
+		var eng_sample: float = (eng_phase * 2.0 - 1.0) * (0.04 + speed_norm * 0.04)
+
+		siren_lfo = fmod(siren_lfo + lfo_rate / audio_sample_rate, TAU)
+		var siren_freq: float = 620.0 + sin(siren_lfo) * 240.0
+		siren_phase = fmod(siren_phase + siren_freq / audio_sample_rate, 1.0)
+		var siren_sample: float = sin(siren_phase * TAU) * siren_vol
+
+		# Optional arcade crunch burst on pedestrian impact
+		var crunch_sample: float = 0.0
+		if crunch_env > 0.002:
+			crunch_sample = (randf() * 2.0 - 1.0) * crunch_env * 0.22
+			crunch_env *= 0.9985
+
+		var out: float = clampf(eng_sample + siren_sample + crunch_sample, -0.65, 0.65)
+		audio_playback.push_frame(Vector2(out, out))

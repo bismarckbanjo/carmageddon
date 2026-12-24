@@ -1,0 +1,34 @@
+# Midnight Getaway v2 (Godot 4)
+
+A ready-to-open **Godot 4.x** 3D getaway chase project featuring your rigged convertible, rigged patrol car, 7 real city/bus models, and **8 pre-sliced destructible pedestrians** with Carmageddon-style shatter physics and combo scoring.
+
+## Quick Start (3 Steps)
+1. Unzip `midnight_getaway_godot_v2.zip`.
+2. Open **Godot 4**, click **Import**, and select `midnight_getaway_godot/project.godot`.
+3. Let Godot auto-import the GLB assets once, then press **Play (F5)**.
+
+## Controls
+- **WASD / Arrow Keys:** Drive & steer
+- **Space:** Handbrake drift
+- **C:** Switch camera (`CHASE` / `CLOSE` / `LOW`)
+- **R:** Restart chase
+- **M** (or **SOUND OFF** button): Toggle optional synthesized engine, siren & impact crunch audio (**off by default**)
+
+## Destructible Pedestrians (`assets/pedestrians/`)
+All 8 uploaded pedestrian models are normalized to `1.78 m` tall, grounded at `Y = 0.0`, lightly decimated (~3.6K–4.8K tris each, 512 px JPEG textures), and **pre-sliced into 6 centroid-centered mesh nodes** (`Part_Head`, `Part_Torso`, `Part_Arm_L`, `Part_Arm_R`, `Part_Leg_L`, `Part_Leg_R`):
+- `ped_tram_driver.glb`
+- `ped_hyper_real.glb`
+- `ped_casual_a.glb`
+- `ped_walker.glb`
+- `ped_jacket.glb`
+- `ped_frightened.glb`
+- `ped_common.glb`
+- `ped_player.glb`
+
+- **Light bump (`< 13 m/s`):** Launches the pedestrian tumbling across the road.
+- **High-speed impact (`>= 13 m/s`):** Shatters the pedestrian into 6 independent tumbling `RigidBody3D` body parts with spin, ground bounce, burst particles, ground decal, brief arcade hitstop + camera shake, and combo scoring (`COMBO x2`, `x3`, …). Both the **player car** and **chasing patrol car** can trigger hits.
+- Detached debris parts are capped (`84`) and auto-despawned after 9 seconds to keep framerate silky smooth.
+
+## Included Vehicles & City Assets
+- `assets/vehicles/` — Full-resolution 2K rigged `convertible_rigged.glb` and `patrol_rigged.glb` with steering/spin wheel pivots, headlights, brake lights, and flashing red/blue police lightbar.
+- `assets/city/` — `empire_state.glb`, `brick_corner.glb`, `sunlit_brick.glb`, `tokyo_tower.glb`, `modern_wide.glb`, `modern_tall.glb`, and `city_bus.glb`. *(The two >45 MiB Cyber Front buildings weren't synced; if you optimize them locally, drop them into `assets/city/` and register them in `scripts/city_builder.gd`.)*
