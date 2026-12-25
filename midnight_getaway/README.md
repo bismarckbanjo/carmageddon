@@ -2,10 +2,9 @@
 
 A ready-to-open **Godot 4.x** 3D getaway chase project featuring your rigged convertible, rigged patrol car, 7 real city/bus models, and **8 pre-sliced destructible pedestrians** with Carmageddon-style shatter physics and combo scoring.
 
-## Quick Start (3 Steps)
-1. Unzip `midnight_getaway_godot_v2.zip`.
-2. Open **Godot 4**, click **Import**, and select `midnight_getaway_godot/project.godot`.
-3. Let Godot auto-import the GLB assets once, then press **Play (F5)**.
+## Quick Start
+1. Open **Godot 4.8**, click **Import**, and select `midnight_getaway/project.godot`.
+2. Let Godot import the assets once, then press **Play (F5)**.
 
 ## Controls
 | | Keyboard | Controller |
