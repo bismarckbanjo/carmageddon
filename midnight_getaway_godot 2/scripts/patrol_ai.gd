@@ -167,11 +167,15 @@ func step_ai(delta: float) -> float:
 	var max_cop_spd: float = 37.0 if dist > 42.0 else (33.5 if dist > 20.0 else 31.5)
 	if searching and not responding:
 		max_cop_spd = SEARCH_SPEED
+	var braking: bool = false
 	if absf(forward_speed) > CORNER_SPEED:
 		var sharpness: float = clampf((absf(angle_diff) - 0.2) / 0.7, 0.0, 1.0)
 		var corner_cap: float = lerpf(max_cop_spd, CORNER_SPEED, sharpness)
+		braking = forward_speed > maxf(corner_cap, BRAKE_SKID_SPEED) + 1.0
 		max_cop_spd = minf(max_cop_spd, maxf(forward_speed - CORNER_BRAKING * delta, corner_cap))
 	step_drive(delta, accel_cmd, steer_cmd, false, max_cop_spd)
+	if braking:
+		skid = BRAKE_SKID
 	update_lightbar(delta, 30.0 if searching else dist)
 	return dist
 

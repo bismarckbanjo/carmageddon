@@ -75,6 +75,10 @@ The 8 models have already had their surface cracks closed (see Model Repair belo
 - hitting pedestrians (6, rising to 18 with a combo)
 - smashing barricades (15)
 
+### Tire marks and smoke
+
+`scripts/tire_marks.gd` lays rubber behind any car that skids: the player when drifting, and the player or police when braking hard. Marks fade after about 25 seconds. The player's rear tires also smoke in a drift. How hard a car is skidding (`skid` in `scripts/car_controller.gd`) drives the marks, the smoke and the squeal together.
+
 ### Sound
 
 - `scripts/game_audio.gd` plays the recordings in `assets/audio/`. The engine blends three recordings as the revs rise through the gears, and every police car carries its own siren, so you can hear where they are.

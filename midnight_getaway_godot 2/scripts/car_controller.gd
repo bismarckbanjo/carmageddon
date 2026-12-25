@@ -18,6 +18,8 @@ class_name CarController
 
 const BOOST_ACCEL: float = 26.0
 const BOOST_SPEED: float = 12.0 ## Added to top speed.
+const BRAKE_SKID_SPEED: float = 12.0 ## Braking hard above this locks the tires.
+const BRAKE_SKID: float = 0.35
 const OVERSPEED_DECEL: float = 12.0 ## How fast extra speed bleeds off after a boost.
 
 var velocity: Vector3 = Vector3.ZERO
@@ -28,6 +30,7 @@ var chassis_pitch: float = 0.0
 var chassis_roll: float = 0.0
 var wheel_rot: float = 0.0
 var is_drifting: bool = false
+var skid: float = 0.0 ## 0 = tires gripping, 1 = sliding hard. Drives marks, smoke and squeal.
 var wear: float = 0.0 ## 0 = healthy, 1 = barely running. Set by CarDamage.
 var boosting: bool = false ## Set by Nitro.
 var _wander_time: float = 0.0
@@ -147,6 +150,7 @@ func reset_pose(pos: Vector3, new_yaw: float) -> void:
 	chassis_roll = 0.0
 	wheel_rot = 0.0
 	is_drifting = false
+	skid = 0.0
 	last_hit_strength = 0.0
 	_apply_rig_visuals(false)
 
@@ -204,6 +208,12 @@ func step_drive(delta: float, accel_input: float, steer_input: float, handbrake:
 	global_position.y = 0.0
 	forward_speed = fwd_spd
 
+	skid = 0.0
+	if is_drifting:
+		skid = 0.45 + 0.55 * absf(steer_input)
+	elif accel_input < -0.5 and fwd_spd > BRAKE_SKID_SPEED:
+		skid = BRAKE_SKID
+
 	_resolve_collisions()
 
 	# Suspension pitch & roll on Chassis pivot
@@ -217,6 +227,10 @@ func step_drive(delta: float, accel_input: float, steer_input: float, handbrake:
 
 	rotation = Vector3(0.0, yaw, 0.0)
 	_apply_rig_visuals(accel_input < -0.1 or is_drifting)
+
+## The two back wheels, which do the skidding.
+func rear_wheels() -> Array[Node3D]:
+	return wheel_nodes.slice(2, 4)
 
 ## Moves the car out of any wall it was shoved into.
 func settle() -> void:
