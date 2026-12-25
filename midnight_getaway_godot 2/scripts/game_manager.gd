@@ -467,7 +467,9 @@ func _update_camera(delta: float) -> void:
 		return
 
 	var mode: Dictionary = cam_modes[cam_mode_idx]
-	var fwd := Vector3(sin(player.yaw), 0.0, cos(player.yaw))
+	# Follow the direction of travel more than the nose, so a drift is seen side-on.
+	var cam_yaw: float = player.yaw - player.slide * 0.7
+	var fwd := Vector3(sin(cam_yaw), 0.0, cos(cam_yaw))
 	var zoom: float = minf(2.6, absf(player.forward_speed) * 0.075)
 	var target_pos: Vector3 = player.global_position - fwd * (float(mode["dist"]) + zoom) + Vector3(0.0, float(mode["height"]) + zoom * 0.25, 0.0)
 	cam_pos = cam_pos.lerp(target_pos, minf(1.0, delta * 6.5))

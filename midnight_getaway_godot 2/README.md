@@ -9,7 +9,7 @@ A ready-to-open **Godot 4.x** 3D getaway chase project featuring your rigged con
 
 ## Controls
 - **WASD / Arrow Keys:** Drive & steer
-- **Space:** Handbrake drift
+- **Space:** Handbrake drift. The back end swings out; let go to straighten up
 - **Shift:** Nitro boost (hold while accelerating)
 - **C:** Switch camera (`CHASE` / `CLOSE` / `LOW`)
 - **R:** Restart chase
@@ -74,6 +74,10 @@ The 8 models have already had their surface cracks closed (see Model Repair belo
 - near misses with the police (20)
 - hitting pedestrians (6, rising to 18 with a combo)
 - smashing barricades (15)
+
+### Drifting
+
+On the handbrake the nose turns first and the car's direction of travel follows, up to about 40 degrees behind. `DRIFT_GRIP` in `scripts/car_controller.gd` sets how far the back end swings out, and `CATCH_GRIP` how fast it straightens. Ordinary cornering doesn't slide.
 
 ### Tire marks and smoke
 
