@@ -12,7 +12,7 @@ A ready-to-open **Godot 4.x** 3D getaway chase project featuring your rigged con
 | --- | --- | --- |
 | On foot: walk | WASD / Arrow keys | Left stick or D-pad |
 | On foot: run | Shift | RB / R1 |
-| On foot: steal a car | E | X / Square |
+| Get in / out of a car | E | B / Circle |
 | Drive & steer | WASD / Arrow keys | Triggers, and left stick or D-pad |
 | Drift. The back end swings out; let go to straighten up | Space | A / Cross |
 | Nitro boost (hold while accelerating) | Shift | X / Square or RB / R1 |
@@ -53,6 +53,14 @@ The 8 models have already had their surface cracks closed (see Model Repair belo
 - The theft is reported after 20 seconds, or 3 seconds after you run someone over. Then the first patrol car heads for where you were at that moment, at wanted level 1.
 - Each kind of car has its own top speed, acceleration and toughness (`CARS` in `scripts/stolen_ride.gd`). Sports cars are quick but fragile, SUVs slow but tough. Only the convertible sheds parts; the others just dent.
 - `scripts/on_foot.gd` moves and animates the player. The timings and starting places are constants in `scripts/game_manager.gd`.
+
+### Switching cars
+
+- Slow right down and get out. The car stays where you left it, damage and all, and you can get back in. Up to four are kept; after that the oldest one out of the way is removed.
+- The chase carries on while you are on foot. A patrol car pulls up beside you, and standing near one gets you busted in a few seconds.
+- **Clean swap:** get into a different car while no police can see you and the wanted level drops by one. At level 1 they lose you completely, and the new theft gets its own 20 seconds before it is reported.
+- Going back to a car the police have already chased earns nothing.
+- Getting out, the arrest speed and the number of cars kept are constants in `scripts/game_manager.gd`; `lose_trail()` in `scripts/police_manager.gd` lowers the level.
 
 ### Wanted levels
 

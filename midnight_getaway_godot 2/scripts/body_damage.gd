@@ -78,6 +78,33 @@ func reset() -> void:
 	_refresh(true)
 
 
+## What is broken, so the car can be left behind and picked up again.
+func save_state() -> Dictionary:
+	return {
+		"beating": beating.duplicate(), "health": _health, "glass": _glass_state, "dents": dents.save(),
+		"parts": _parts.values().map(func(part: Dictionary) -> int: return part["state"]),
+		"lights": _lights.map(func(light: Dictionary) -> Array: return [light["taken"], light["broken"]]),
+	}
+
+
+## Breaks the car just as it was in `state`, without the noise. Empty means like new.
+func restore(state: Dictionary) -> void:
+	var fresh: bool = state.is_empty()
+	_wait = 0.0
+	_health = CarDamage.MAX_HEALTH if fresh else state["health"]
+	_glass_state = 0 if fresh else state["glass"]
+	for i in beating.size():
+		beating[i] = 0.0 if fresh else state["beating"][i]
+	var parts: Array = _parts.values()
+	for i in parts.size():
+		parts[i]["state"] = 0 if fresh else state["parts"][i]
+	for i in _lights.size():
+		_lights[i]["taken"] = 0.0 if fresh else state["lights"][i][0]
+		_lights[i]["broken"] = false if fresh else state["lights"][i][1]
+	dents.restore([] if fresh else state["dents"])
+	_refresh(true)
+
+
 ## Call once per tick, after the car's health has been updated.
 func step(delta: float, bumped: bool, bump_speed: float, bump_from: Vector3) -> void:
 	_wait -= delta

@@ -395,7 +395,7 @@ horizontal_alignment = 1
 [node name="Subtitle" type="Label" parent="HUD/StartOverlay/Card"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.75, 0.82, 0.9, 1)
-text = "On foot   WASD / Arrows: Walk   Shift: Run   E: Steal a car
+text = "On foot   WASD / Arrows: Walk   Shift: Run   E: Get in / out
 Driving   WASD / Arrows: Drive   Space: Drift   Shift: Nitro
 Steal the convertible, or step in front of a car to stop it.
 Lose the police, then reach the getaway to escape.

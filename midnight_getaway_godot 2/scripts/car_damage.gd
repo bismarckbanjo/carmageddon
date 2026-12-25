@@ -69,6 +69,13 @@ func repair(amount: float) -> void:
 	_refresh()
 
 
+## Takes on the health of whichever car the player got into.
+func restore(value: float) -> void:
+	health = value
+	_wall_timer = 0.0
+	_refresh()
+
+
 func is_wrecked() -> bool:
 	return health <= 0.0
 

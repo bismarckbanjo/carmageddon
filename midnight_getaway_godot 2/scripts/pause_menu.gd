@@ -10,11 +10,11 @@ signal volume_changed(value: float) ## 0..1, sent as the slider moves.
 signal volume_saved(value: float) ## Sent once when the menu closes.
 
 const KEYS: Array = [
-	["Walk / drive", "WASD / Arrows"], ["Steal a car", "E"], ["Run / nitro", "Shift"], ["Drift", "Space"],
+	["Walk / drive", "WASD / Arrows"], ["Get in / out", "E"], ["Run / nitro", "Shift"], ["Drift", "Space"],
 	["Camera", "C"], ["Sound", "M"], ["Restart", "R"], ["Pause", "Esc / P"],
 ]
 const PAD: Array = [
-	["Walk / steer", "Left stick / D-pad"], ["Steal a car", "X / Square"], ["Run", "RB / R1"], ["Gas", "Right trigger"], ["Brake", "Left trigger"], ["Drift", "A / Cross"],
+	["Walk / steer", "Left stick / D-pad"], ["Get in / out", "B / Circle"], ["Run", "RB / R1"], ["Gas", "Right trigger"], ["Brake", "Left trigger"], ["Drift", "A / Cross"],
 	["Nitro", "X / Square or RB / R1"], ["Camera", "Y / Triangle"], ["Pause", "Start / Options"],
 ]
 

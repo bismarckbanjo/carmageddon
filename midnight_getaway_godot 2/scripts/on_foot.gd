@@ -17,7 +17,7 @@ const CLIMB_TIME: float = 0.5
 const CLIMB_HOP: float = 0.45
 const ELBOW_ROOM: float = 0.65 ## Between the player and other pedestrians.
 
-enum Phase { WALKING, TO_DOOR, CLIMBING, SEATED }
+enum Phase { WALKING, TO_DOOR, CLIMBING, SEATED, LEAVING }
 
 var phase: Phase = Phase.WALKING
 var yaw: float = 0.0
@@ -115,6 +115,40 @@ func ride_in(chassis: Node3D, chassis_rest: Vector3, shown: bool) -> void:
 	reparent(chassis)
 	transform = Transform3D(Basis.IDENTITY, _seat - _hips - chassis_rest)
 	reset_physics_interpolation()
+
+
+## Out of the left door, or the right one if something is in the way. Call while still seated.
+func get_out(home: Node3D, car: Transform3D, radius: float, clear: Callable) -> void:
+	reparent(home)
+	visible = true
+	phase = Phase.LEAVING
+	_time = 0.0
+	speed = 0.0
+	_turn_rate = 0.0
+	yaw = car.basis.get_euler().y
+	_climb_from = global_position
+	var least: float = INF
+	for side: float in [1.0, -1.0]:
+		var spot: Vector3 = car * Vector3(side * (radius + DOOR_GAP + 0.1), 0.0, _seat.z)
+		var free: Vector3 = _nav.push_out(clear.call(spot))
+		var moved: float = free.distance_to(spot)
+		if moved < least - 0.3:
+			least = moved
+			_door = free
+	_door.y = _nav.ground_height(_door)
+	_animator.begin_sit()
+
+
+## Returns true once standing beside the car.
+func step_exit(delta: float) -> bool:
+	_time += delta
+	var part: float = clampf(_time / CLIMB_TIME, 0.0, 1.0)
+	global_position = _climb_from.lerp(_door, smoothstep(0.0, 1.0, part)) + Vector3.UP * sin(PI * part) * CLIMB_HOP
+	rotation = Vector3(0.0, yaw, 0.0)
+	_animator.stand_up(delta, part)
+	if part >= 1.0:
+		phase = Phase.WALKING
+	return part >= 1.0
 
 
 func drive(delta: float, steer: float) -> void:
