@@ -91,7 +91,6 @@ func step(delta: float, live: bool) -> void:
 		if car.step(delta):
 			_leave(car)
 		if car.state == TrafficCar.State.SLIDING:
-			_hit_walls(car)
 			_hit_people(car)
 		elif car.wreck_time > WRECK_TIME or car.blocked_time > 14.0 or car.wait_time > 25.0:
 			if _is_away(car.global_position, RESPAWN_DIST * 0.7):
@@ -101,6 +100,10 @@ func step(delta: float, live: bool) -> void:
 		_hit_by(_player, true)
 		for unit in _police.units:
 			_hit_by(unit, false)
+	# Last, so nothing above can leave a wreck inside a wall.
+	for car in cars:
+		if car.state != TrafficCar.State.DRIVING:
+			_hit_walls(car)
 	_share_spots()
 
 
@@ -128,7 +131,7 @@ func _pick_exit(car: TrafficCar) -> Vector2i:
 
 ## Asks for right of way when close to a junction.
 func _take_turn(car: TrafficCar, delta: float) -> void:
-	if car.in_junction or car.cleared:
+	if car.in_junction or car.cleared or car.is_turning_back():
 		return
 	if car.next == car.from or car.next == car.to:
 		car.next = _pick_exit(car)

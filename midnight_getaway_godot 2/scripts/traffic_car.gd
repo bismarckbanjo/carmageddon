@@ -121,6 +121,10 @@ func can_turn_back() -> bool:
 	return not in_junction and not cleared and not _turning_back and kind != "bus"
 
 
+func is_turning_back() -> bool:
+	return _turning_back
+
+
 ## A light bump just makes the driver stop for a moment.
 func hold() -> void:
 	speed = 0.0
