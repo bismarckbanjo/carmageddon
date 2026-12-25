@@ -23,6 +23,8 @@ extends Node3D
 @onready var getaway_row: Control = $HUD/Getaway
 @onready var getaway_arrow: PointerArrow = $HUD/Getaway/Arrow
 @onready var getaway_label: Label = $HUD/Getaway/Label
+@onready var speed_panel: Control = $HUD/BottomLeft
+@onready var threat_panel: Control = $HUD/BottomRight
 @onready var speed_label: Label = $HUD/BottomLeft/VBox/SpeedRow/SpeedNum
 @onready var health_bar: ProgressBar = $HUD/BottomLeft/VBox/CarRow/Bar
 @onready var nitro_bar: ProgressBar = $HUD/BottomLeft/VBox/NitroRow/Bar
@@ -75,7 +77,19 @@ const ALERT_BAD := Color(1.0, 0.35, 0.32)
 const ALERT_GOOD := Color(0.35, 1.0, 0.6)
 const TRAFFIC_MISS_POINTS: int = 60
 const RETRY_FOCUS_DELAY: float = 0.7 # So a tap of drift as you crash doesn't skip the results
-const PAD_HELP: String = "Triggers: Gas / Brake   Left stick: Steer\nA: Drift   X or RB: Nitro   Y: Camera   Start: Pause\nLose the police, then reach the getaway to escape."
+const PAD_HELP: String = "On foot   Left stick: Walk   RB: Run   X: Steal a car\nDriving   Triggers: Gas / Brake   A: Drift   X or RB: Nitro\nSteal the convertible, or step in front of a car to stop it.\nLose the police, then reach the getaway to escape."
+
+const PARKED_AT := Vector3(-2.0, 0.0, -41.4) # The convertible, by the curb
+const PARKED_YAW: float = -PI * 0.5
+const START_AT := Vector3(10.5, 0.0, -44.6) # On the sidewalk behind it
+const STEAL_REACH: float = 3.2 # A driver stops about 2.5 m short of you
+const PARKED_CIRCLES: Array[float] = [-1.6, 0.0, 1.6]
+const PARKED_RADIUS: float = 1.05
+const CONVERTIBLE_SEAT := Vector3(0.41, 0.66, -0.1) # The driver's hips
+const CAR_SEAT := Vector3(0.38, 0.6, 0.0)
+const REPORT_TIME: float = 20.0 # Head start before the theft is reported
+const REPORT_AFTER_HIT: float = 3.0 # Running someone over gets it called in sooner
+const FOOT_CAM := { "dist": 5.4, "height": 2.7, "look": 3.0 }
 const SAVE_PATH: String = "user://save.cfg"
 const CAM_CLEARANCE: float = 0.6 # Gap kept between the camera and walls
 var cam_obstacles: Array[AABB] = []
@@ -97,6 +111,18 @@ var keyboard_help: String = ""
 var audio: GameAudio
 var tire_marks: TireMarks
 var traffic: Traffic
+var on_foot: bool = true
+var walker: OnFoot
+var ride: StolenRide
+var parked: Node3D # Stands in for the convertible until it's stolen
+var parked_box: AABB
+var target: Variant = null # What the player is stealing: "convertible", a TrafficCar or null
+var getting_in: bool = false
+var report_left: float = 0.0
+var prompt_label: Label
+var foot_cam_yaw: float = 0.0
+var look_offset: Vector3 = Vector3.ZERO # Eases the view over from walking to driving
+var last_look: Vector3 = Vector3.ZERO
 
 func _ready() -> void:
 	var colliders: Array[AABB] = city_builder.build_city()
@@ -107,7 +133,6 @@ func _ready() -> void:
 		cam_obstacles.append(box.grow(CAM_CLEARANCE))
 
 	ped_manager.setup_city(city_builder)
-	ped_manager.player_car = player
 	damage = CarDamage.new()
 	player.add_child(damage)
 	damage.setup(player)
@@ -115,6 +140,9 @@ func _ready() -> void:
 	player.add_child(body_damage)
 	body_damage.setup(player, damage)
 	body_damage.broke.connect(func(what: String) -> void: audio.play("glass" if what == "glass" else "crash_light", -5.0))
+	ride = StolenRide.new()
+	add_child(ride)
+	ride.setup(player, damage)
 	health_fill.set_corner_radius_all(3)
 	health_bar.add_theme_stylebox_override("fill", health_fill)
 	nitro = Nitro.new()
@@ -128,6 +156,9 @@ func _ready() -> void:
 	police.level_changed.connect(_on_wanted_level_changed)
 	police.level_dropped.connect(_on_wanted_level_dropped)
 	police.tipped_off.connect(func() -> void: _show_alert("A WITNESS CALLED IT IN", ALERT_BAD))
+	police.called_out.connect(func() -> void:
+		wanted_stars.set_level(1, true)
+		_show_alert("CAR REPORTED STOLEN  -  POLICE ON THE WAY", ALERT_BAD))
 	police.barricade_smashed.connect(_on_barricade_smashed)
 	ped_manager.cop_cars = police.units
 	ped_manager.pedestrian_struck.connect(_on_pedestrian_struck)
@@ -138,6 +169,7 @@ func _ready() -> void:
 	traffic.near_miss.connect(_on_traffic_near_miss)
 	police.watch_traffic(traffic.spots)
 
+	_setup_on_foot()
 	sound_btn.pressed.connect(_toggle_sound)
 	cam_btn.pressed.connect(_switch_camera)
 	restart_btn.pressed.connect(_start_game)
@@ -211,8 +243,7 @@ func _switch_camera() -> void:
 	cam_btn.text = "CAM: %s" % cam_modes[cam_mode_idx]["name"]
 
 func _reset_entities() -> void:
-	player.reset_pose(Vector3(12.0, 0.0, -30.0), PI * 0.5)
-	cop.reset_pose(Vector3(-12.0, 0.0, -30.0), PI * 0.5)
+	_back_on_foot()
 	damage.reset()
 	body_damage.reset()
 	nitro.reset()
@@ -220,7 +251,7 @@ func _reset_entities() -> void:
 	chase_cam.fov = base_fov
 	repairs.reset(player.global_position)
 	police.reset()
-	wanted_stars.set_level(1, false)
+	wanted_stars.set_level(0, false)
 	alert_label.visible = false
 	alert_timer = 0.0
 	getaway.close()
@@ -237,7 +268,7 @@ func _reset_entities() -> void:
 	hitstop_timer = 0.0
 	Engine.time_scale = 1.0
 	combo_label.visible = false
-	_update_hud(24.0)
+	_update_hud(INF)
 
 func _load_save() -> void:
 	var save := ConfigFile.new()
@@ -271,6 +302,7 @@ func _start_game() -> void:
 	game_state = "playing"
 	start_panel.visible = false
 	gameover_panel.visible = false
+	_show_alert("STEAL A CAR", ALERT_GOOD)
 
 func _on_pedestrian_struck(points: int, combo: int, is_shatter: bool, by_player: bool) -> void:
 	if game_state != "playing":
@@ -278,6 +310,7 @@ func _on_pedestrian_struck(points: int, combo: int, is_shatter: bool, by_player:
 	audio.pedestrian(is_shatter, by_player)
 	if by_player:
 		score += float(points)
+		report_left = minf(report_left, REPORT_AFTER_HIT)
 		nitro.earn_hit(combo)
 		var tag: String = "SHATTER!" if is_shatter else "SPLAT!"
 		combo_label.text = "COMBO x%d  %s  +%d" % [maxi(1, combo), tag, points] if combo >= 2 else "%s  +%d" % [tag, points]
@@ -365,7 +398,9 @@ func _process(delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	var dist: float
-	if game_state == "playing":
+	if game_state == "playing" and on_foot:
+		_step_on_foot(delta)
+	elif game_state == "playing":
 		elapsed += delta
 		var accel: float = Input.get_action_strength("move_forward") - Input.get_action_strength("move_back")
 		var steer: float = Input.get_action_strength("steer_left") - Input.get_action_strength("steer_right")
@@ -373,12 +408,21 @@ func _physics_process(delta: float) -> void:
 
 		nitro.step(delta, Input.is_action_pressed("nitro"), accel > 0.0, steer)
 		player.step_drive(delta, accel, steer, drift)
+		walker.drive(delta, steer)
+		if police.calm:
+			report_left -= delta
+			if report_left <= 0.0:
+				police.report(score)
 		dist = police.step(delta, score)
 		traffic.step(delta, true)
 		_handle_pursuit(delta, dist)
 		if game_state == "playing":
 			_update_damage(delta)
-			body_damage.step(delta, police.bumped, police.bump_speed, police.bump_from)
+			if ride.is_convertible():
+				body_damage.step(delta, police.bumped, police.bump_speed, police.bump_from)
+			else:
+				body_damage.idle(delta)
+				ride.step(delta, police.bumped, police.bump_speed, police.bump_from)
 		if game_state == "playing":
 			_update_getaway(delta)
 		_update_hud(dist)
@@ -386,6 +430,7 @@ func _physics_process(delta: float) -> void:
 		tire_marks.step(delta, police.units)
 	else:
 		dist = police.idle(delta)
+		walker.idle(delta)
 		traffic.step(delta, false)
 		body_damage.idle(delta)
 		audio.idle(delta)
@@ -495,7 +540,10 @@ func _update_hud(dist: float) -> void:
 
 	_update_health_hud()
 	_update_escape_hud()
-	dist_label.text = "%d m" % roundi(dist)
+	speed_panel.visible = not on_foot
+	threat_panel.visible = not police.calm
+	if is_finite(dist):
+		dist_label.text = "%d m" % roundi(dist)
 	bust_bar.value = clampf(bust_meter, 0.0, 100.0)
 	bust_pct.text = "%d%%" % roundi(bust_meter)
 
@@ -505,27 +553,33 @@ func _update_health_hud() -> void:
 	health_bar.value = damage.health
 	var ratio: float = damage.health / CarDamage.MAX_HEALTH
 	health_fill.bg_color = Color(0.95, 0.25, 0.2).lerp(Color(0.3, 0.85, 0.45), clampf((ratio - 0.2) / 0.6, 0.0, 1.0))
-	var target: Vector3 = repairs.nearest(player.global_position)
-	repair_row.visible = game_state == "playing" and damage.health < CarDamage.WEAR_BELOW and target != Vector3.INF
+	var nearest: Vector3 = repairs.nearest(player.global_position)
+	repair_row.visible = game_state == "playing" and not on_foot and damage.health < CarDamage.WEAR_BELOW and nearest != Vector3.INF
 	if repair_row.visible:
-		repair_arrow.point(_screen_angle(target), RepairPickups.COLOR)
-		repair_label.text = "REPAIR %d m" % roundi(Vector2(target.x - player.global_position.x, target.z - player.global_position.z).length())
+		repair_arrow.point(_screen_angle(nearest), RepairPickups.COLOR)
+		repair_label.text = "REPAIR %d m" % roundi(Vector2(nearest.x - player.global_position.x, nearest.z - player.global_position.z).length())
 
 ## Direction to a world position as an angle on screen (0 = straight ahead).
-func _screen_angle(target: Vector3) -> float:
-	var to: Vector3 = target - player.global_position
+func _screen_angle(target_pos: Vector3) -> float:
+	var to: Vector3 = target_pos - _player_at()
 	var view: Vector3 = -chase_cam.global_basis.z
 	return Vector2(view.x, view.z).angle_to(Vector2(to.x, to.z))
 
 func _update_escape_hud() -> void:
-	evade_label.visible = game_state == "playing" and not police.in_contact
+	evade_label.visible = game_state == "playing" and not on_foot and not police.in_contact
 	if evade_label.visible:
-		if police.level > 1:
+		if police.calm:
+			evade_label.text = "NOT REPORTED YET  -  %d" % ceili(maxf(0.0, report_left))
+		elif police.level > 1:
 			evade_label.text = "OUT OF SIGHT  -  HEAT DROPS IN %d" % ceili(police.evade_left())
 		else:
 			evade_label.text = "OUT OF SIGHT"
-	getaway_row.visible = game_state == "playing" and getaway.active
-	if getaway_row.visible:
+	getaway_row.visible = game_state == "playing" and (getaway.active or on_foot)
+	if getaway_row.visible and on_foot:
+		getaway_arrow.point(_screen_angle(PARKED_AT), GetawayPoint.CLEAR_COLOR)
+		getaway_label.text = "CONVERTIBLE  %d m" % roundi(Vector2(PARKED_AT.x - walker.global_position.x, PARKED_AT.z - walker.global_position.z).length())
+		getaway_label.add_theme_color_override("font_color", GetawayPoint.CLEAR_COLOR)
+	elif getaway_row.visible:
 		var to: Vector3 = getaway.global_position - player.global_position
 		var color: Color = GetawayPoint.SEEN_COLOR if police.in_contact else GetawayPoint.CLEAR_COLOR
 		getaway_arrow.point(_screen_angle(getaway.global_position), color)
@@ -534,15 +588,16 @@ func _update_escape_hud() -> void:
 
 func _update_camera(delta: float) -> void:
 	if game_state == "menu":
+		# Swings to and fro on the street side of the parked car.
 		orbit_time += delta * 0.28
-		cam_pos = Vector3(
-			player.global_position.x - 10.0 + cos(orbit_time) * 20.0,
-			5.8 + sin(orbit_time * 1.4) * 1.0,
-			player.global_position.z + sin(orbit_time) * 18.0
-		)
-		var focus := Vector3(player.global_position.x - 6.0, 1.0, player.global_position.z)
+		var focus: Vector3 = PARKED_AT.lerp(START_AT, 0.4) + Vector3.UP
+		var swing: float = sin(orbit_time) * 0.9
+		cam_pos = focus + Vector3(sin(swing) * 13.0, 2.6 + sin(orbit_time * 1.4) * 0.8, cos(swing) * 13.0)
 		_place_camera(focus, cam_pos, delta)
 		chase_cam.look_at(focus, Vector3.UP)
+		return
+	if on_foot:
+		_update_foot_camera(delta)
 		return
 
 	var mode: Dictionary = cam_modes[cam_mode_idx]
@@ -565,7 +620,9 @@ func _update_camera(delta: float) -> void:
 	chase_cam.fov = lerpf(chase_cam.fov, target_fov, minf(1.0, delta * 5.0))
 
 	var look_tgt: Vector3 = player.global_position + fwd * float(mode["look"]) + Vector3(0.0, 1.1, 0.0)
-	chase_cam.look_at(look_tgt, Vector3.UP)
+	look_offset *= exp(-4.0 * delta)
+	last_look = look_tgt + look_offset
+	chase_cam.look_at(last_look, Vector3.UP)
 
 ## Puts the camera at `wanted`, sliding it in towards `anchor` when a wall is between them.
 func _place_camera(anchor: Vector3, wanted: Vector3, delta: float) -> void:
@@ -592,3 +649,167 @@ func _clear_fraction(from: Vector3, to: Vector3) -> float:
 		if absf(to[axis]) > limit and absf(from[axis]) < limit:
 			clear = minf(clear, (signf(to[axis]) * limit - from[axis]) / (to[axis] - from[axis]))
 	return clear
+
+
+# --- On foot ---
+
+func _setup_on_foot() -> void:
+	walker = OnFoot.new()
+	add_child(walker)
+	walker.setup(ped_manager.nav)
+	walker.climbing.connect(_on_climbing)
+	parked = (load(player.model_path) as PackedScene).instantiate()
+	add_child(parked)
+	parked.global_transform = _car_transform(PARKED_AT, PARKED_YAW)
+	# Nobody left the lights on.
+	for lamp: String in ["Headlight_L", "Headlight_R", "Taillight_L", "Taillight_R"]:
+		(parked.find_child(lamp, true, false) as Node3D).visible = false
+	for node: MeshInstance3D in parked.find_children("*", "MeshInstance3D", true, false):
+		for i in node.mesh.get_surface_count():
+			var mat := node.get_active_material(i) as StandardMaterial3D
+			if mat != null and mat.emission_enabled:
+				mat = mat.duplicate()
+				mat.emission_enabled = false
+				node.set_surface_override_material(i, mat)
+	var half := Vector3(BodyDamage.HALF.y, 1.0, BodyDamage.HALF.x)
+	parked_box = AABB(PARKED_AT - Vector3(half.x, 0.0, half.z), half * 2.0)
+	prompt_label = alert_label.duplicate()
+	prompt_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	prompt_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	prompt_label.offset_top = -120.0
+	prompt_label.add_theme_color_override("font_color", Color.WHITE)
+	$HUD.add_child(prompt_label)
+	$HUD.move_child(prompt_label, start_panel.get_index())
+
+## Start of a run: no car, and nobody after you.
+func _back_on_foot() -> void:
+	on_foot = true
+	getting_in = false
+	target = null
+	report_left = REPORT_TIME
+	ride.reset()
+	player.colliders.erase(parked_box)
+	parked.visible = true
+	player.visible = false
+	player.reset_pose(PARKED_AT, PARKED_YAW)
+	if walker.get_parent() != self:
+		walker.reparent(self)
+	walker.place(START_AT, PARKED_YAW)
+	ped_manager.player_car = null
+	ped_manager.walker = walker
+	traffic.walker = walker
+	foot_cam_yaw = PARKED_YAW
+	cam_pos = _foot_cam_spot()
+	look_offset = Vector3.ZERO
+	prompt_label.visible = false
+
+func _player_at() -> Vector3:
+	return walker.global_position if on_foot else player.global_position
+
+func _car_transform(pos: Vector3, yaw: float) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, yaw), Vector3(pos.x, 0.0, pos.z))
+
+func _step_on_foot(delta: float) -> void:
+	if getting_in:
+		if target is TrafficCar:
+			target.hold()
+		if walker.step_entry(delta, _clear_of_cars):
+			_drive_off()
+	else:
+		var side: float = Input.get_action_strength("steer_right") - Input.get_action_strength("steer_left")
+		var ahead: float = maxf(Input.get_action_strength("move_forward"), Input.get_action_strength("walk_forward")) \
+				- maxf(Input.get_action_strength("move_back"), Input.get_action_strength("walk_back"))
+		var fwd := Vector3(sin(foot_cam_yaw), 0.0, cos(foot_cam_yaw))
+		var move: Vector3 = (fwd * ahead + TrafficCar.right_of(fwd) * side).limit_length(1.0)
+		walker.walk(delta, move, Input.is_action_pressed("nitro"), _clear_of_cars, ped_manager.positions())
+		_find_target()
+		if target != null and Input.is_action_just_pressed("interact"):
+			_get_in()
+	prompt_label.visible = target != null and not getting_in
+	if prompt_label.visible:
+		var what: String = target.kind if target is TrafficCar else StolenRide.CONVERTIBLE
+		prompt_label.text = "%s  -  STEAL THE %s" % ["X" if using_pad else "E", what.to_upper()]
+	traffic.step(delta, false)
+	_update_hud(INF)
+	audio.idle(delta)
+	tire_marks.idle()
+
+## Whichever car is in reach. A driver with someone at the door stays put.
+func _find_target() -> void:
+	target = traffic.car_to_steal(walker.global_position, STEAL_REACH)
+	if target != null:
+		target.hold()
+		return
+	var local: Vector3 = parked.global_transform.affine_inverse() * walker.global_position
+	var gap := Vector2(maxf(0.0, absf(local.x) - BodyDamage.HALF.x), maxf(0.0, absf(local.z) - BodyDamage.HALF.y))
+	if gap.length() < STEAL_REACH:
+		target = StolenRide.CONVERTIBLE
+
+func _get_in() -> void:
+	getting_in = true
+	if target is TrafficCar:
+		walker.get_in(_car_transform(target.global_position, target.yaw), target.radius, CAR_SEAT)
+	else:
+		walker.get_in(parked.global_transform, PARKED_RADIUS, CONVERTIBLE_SEAT)
+
+## The driver is out before the player is in, on whichever side is free.
+func _on_climbing() -> void:
+	if not target is TrafficCar:
+		return
+	var car: TrafficCar = target
+	var left: Vector3 = -TrafficCar.right_of(car.forward())
+	if (walker.global_position - car.global_position).dot(left) > 0.0:
+		left = -left
+	ped_manager.eject_driver(car.global_position + left * (car.radius + 0.9), left)
+	traffic.honk(car)
+
+func _drive_off() -> void:
+	on_foot = false
+	getting_in = false
+	player.visible = true
+	ped_manager.player_car = player
+	ped_manager.walker = null
+	traffic.walker = null
+	prompt_label.visible = false
+	if target is TrafficCar:
+		var car: TrafficCar = target
+		player.reset_pose(car.global_position, car.yaw)
+		ride.wear(car.kind, traffic.copy_body(car))
+		traffic.replace(car)
+		player.colliders.append(parked_box) # The convertible stays where it was.
+	else:
+		player.reset_pose(PARKED_AT, PARKED_YAW)
+		parked.visible = false
+	player.reset_physics_interpolation()
+	walker.ride_in(player.chassis_node, player.chassis_node.position, ride.is_convertible())
+	target = null
+	var fwd: Vector3 = player.nose()
+	look_offset = last_look - (player.global_position + fwd * float(cam_modes[cam_mode_idx]["look"]) + Vector3(0.0, 1.1, 0.0))
+	_show_alert("GET CLEAR BEFORE IT'S REPORTED", ALERT_GOOD)
+
+func _clear_of_cars(pos: Vector3) -> Vector3:
+	pos = traffic.push_out(pos, PedNav.BODY_RADIUS)
+	for along in PARKED_CIRCLES:
+		var out: Vector3 = pos - parked.global_transform * Vector3(0.0, 0.0, along)
+		out.y = 0.0
+		var dist: float = out.length()
+		var room: float = PARKED_RADIUS + PedNav.BODY_RADIUS
+		if dist > 0.001 and dist < room:
+			pos += out / dist * (room - dist)
+	return pos
+
+func _foot_cam_spot() -> Vector3:
+	var fwd := Vector3(sin(foot_cam_yaw), 0.0, cos(foot_cam_yaw))
+	return walker.global_position - fwd * float(FOOT_CAM["dist"]) + Vector3.UP * float(FOOT_CAM["height"])
+
+func _update_foot_camera(delta: float) -> void:
+	# Swings round behind the player, but not when they walk towards the camera.
+	var behind: float = angle_difference(foot_cam_yaw, walker.yaw)
+	var pull: float = minf(1.0, walker.speed / OnFoot.WALK_SPEED) * (1.0 - smoothstep(2.0, 2.9, absf(behind)))
+	foot_cam_yaw += behind * pull * minf(1.0, delta * 1.7)
+	cam_pos = cam_pos.lerp(_foot_cam_spot(), minf(1.0, delta * 9.0))
+	_place_camera(walker.global_position + Vector3.UP * 1.5, cam_pos, delta)
+	chase_cam.fov = lerpf(chase_cam.fov, base_fov, minf(1.0, delta * 5.0))
+	var fwd := Vector3(sin(foot_cam_yaw), 0.0, cos(foot_cam_yaw))
+	last_look = walker.global_position + fwd * float(FOOT_CAM["look"]) + Vector3.UP * 1.2
+	chase_cam.look_at(last_look, Vector3.UP)

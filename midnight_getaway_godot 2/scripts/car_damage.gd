@@ -15,6 +15,7 @@ const WEAR_BELOW: float = 60.0 ## Handling and smoke start here.
 const FIRE_BELOW: float = 25.0
 
 var health: float = MAX_HEALTH
+var frailty: float = 1.0 ## Some cars take crashes better than others.
 
 var _car: CarController
 var _smoke: CPUParticles3D
@@ -59,7 +60,7 @@ func rammed(closing_speed: float) -> void:
 
 
 func hurt(amount: float) -> void:
-	health = maxf(0.0, health - amount)
+	health = maxf(0.0, health - amount * frailty)
 	_refresh()
 
 

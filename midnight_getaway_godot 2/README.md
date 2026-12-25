@@ -10,12 +10,15 @@ A ready-to-open **Godot 4.x** 3D getaway chase project featuring your rigged con
 ## Controls
 | | Keyboard | Controller |
 | --- | --- | --- |
+| On foot: walk | WASD / Arrow keys | Left stick or D-pad |
+| On foot: run | Shift | RB / R1 |
+| On foot: steal a car | E | X / Square |
 | Drive & steer | WASD / Arrow keys | Triggers, and left stick or D-pad |
 | Drift. The back end swings out; let go to straighten up | Space | A / Cross |
 | Nitro boost (hold while accelerating) | Shift | X / Square or RB / R1 |
 | Switch camera (`CHASE` / `CLOSE` / `LOW`) | C | Y / Triangle |
 | Pause | Esc or P | Start / Options |
-| Restart chase | R | In the pause menu |
+| Restart | R | In the pause menu |
 | Sound on / off | M | In the pause menu |
 
 The pause menu (`scripts/pause_menu.gd`) also has a volume slider and quit. The game pauses by itself if its window loses focus or the controller disconnects. Triggers and stick are analog, and the controller rumbles on crashes.
@@ -42,6 +45,14 @@ The 8 models have already had their surface cracks closed (see Model Repair belo
 ## Included Vehicles & City Assets
 - `assets/vehicles/` — Full-resolution 2K rigged `convertible_rigged.glb` and `patrol_rigged.glb` with steering/spin wheel pivots, headlights, brake lights, and flashing red/blue police lightbar.
 - `assets/city/` — `empire_state.glb`, `brick_corner.glb`, `sunlit_brick.glb`, `tokyo_tower.glb`, `modern_wide.glb`, `modern_tall.glb`, and `city_bus.glb`. *(The two >45 MiB Cyber Front buildings weren't synced; if you optimize them locally, drop them into `assets/city/` and register them in `scripts/city_builder.gd`.)*
+
+### Stealing a car
+
+- A run starts on foot with no wanted level and no police. Nothing happens until you steal something, and the clock starts with the theft.
+- The convertible is parked nearby. You can also step in front of a moving car: the driver stops, and is pulled out when you get in. Buses can't be stolen.
+- The theft is reported after 20 seconds, or 3 seconds after you run someone over. Then the first patrol car heads for where you were at that moment, at wanted level 1.
+- Each kind of car has its own top speed, acceleration and toughness (`CARS` in `scripts/stolen_ride.gd`). Sports cars are quick but fragile, SUVs slow but tough. Only the convertible sheds parts; the others just dent.
+- `scripts/on_foot.gd` moves and animates the player. The timings and starting places are constants in `scripts/game_manager.gd`.
 
 ### Wanted levels
 

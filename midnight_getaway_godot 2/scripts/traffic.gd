@@ -31,8 +31,10 @@ const CAR_RADIUS: float = 1.05
 const NEAR_GAP: float = 1.3
 const NEAR_SPEED: float = 16.0
 const HONK_WAIT: float = 1.5
+const STEAL_SPEED: float = 3.0
 
 var cars: Array[TrafficCar] = []
+var walker: Node3D = null ## The player, while on foot.
 var spots: Array[Vector2] = [] ## Every car's position, shared with the police.
 
 var _player: CarController
@@ -45,6 +47,7 @@ var _honk_timer: float = 0.0
 var _horn: AudioStreamPlayer3D
 var _honks: Array[AudioStream] = []
 var _paint_mats: Dictionary = {}
+var _templates: Dictionary = {}
 var _trim_mat: StandardMaterial3D
 var _lights_mat: StandardMaterial3D
 var _lights_off: StandardMaterial3D
@@ -57,9 +60,9 @@ func setup(player: CarController, police: PoliceManager, peds: PedestrianManager
 	_walls = walls
 	_make_materials()
 	for kind: String in FLEET:
-		var template: Dictionary = _load_bus() if kind == "bus" else _load_car(kind)
+		_templates[kind] = _load_bus() if kind == "bus" else _load_car(kind)
 		for i in int(FLEET[kind]):
-			_add_car(kind, template, PAINTS[(i * 3 + kind.length()) % PAINTS.size()])
+			_add_car(kind, PAINTS[(i * 3 + kind.length()) % PAINTS.size()])
 	_horn = AudioStreamPlayer3D.new()
 	_horn.unit_size = 14.0
 	_horn.max_db = -4.0
@@ -189,15 +192,15 @@ func _look(car: TrafficCar) -> void:
 		free = minf(free, _gap_to(car, dir, block, 6.0))
 	for person in _peds.positions():
 		free = minf(free, _gap_to(car, dir, person, 0.4))
-	var to_player: float = _gap_to(car, dir, _player.global_position, 1.6)
+	var to_player: float = _gap_to(car, dir, _where(), 1.6 if walker == null else 0.5)
 	if to_player < free:
 		free = to_player
 		by_player = true
 	car.gap = free
 
 	car.swerve_wanted = _about_to_hit(_player, car)
-	if (car.swerve_wanted or (by_player and car.blocked_time > 1.5)) and _flat(pos, _player.global_position) < 30.0:
-		_honk(car)
+	if (car.swerve_wanted or (by_player and car.blocked_time > 1.5)) and _flat(pos, _where()) < 30.0:
+		honk(car)
 	for unit in _police.units:
 		car.swerve_wanted = car.swerve_wanted or _about_to_hit(unit, car)
 	if car.blocked_time > 4.0 and not by_player and car.can_turn_back() and _side_clear(car):
@@ -233,7 +236,7 @@ func _about_to_hit(chaser: CarController, car: TrafficCar) -> bool:
 	return time > 0.0 and (gap + closing * time).length() < 2.8
 
 
-func _honk(car: TrafficCar) -> void:
+func honk(car: TrafficCar) -> void:
 	if _honk_timer > 0.0:
 		return
 	_honk_timer = HONK_WAIT
@@ -241,6 +244,55 @@ func _honk(car: TrafficCar) -> void:
 	_horn.stream = _honks[randi() % _honks.size()]
 	_horn.pitch_scale = 0.72 if car.kind == "bus" else randf_range(0.9, 1.15)
 	_horn.play()
+
+
+func _where() -> Vector3:
+	return walker.global_position if walker != null else _player.global_position
+
+
+# --- Stealing ---
+
+## The closest car within `reach` that has slowed enough to get into, or null.
+func car_to_steal(pos: Vector3, reach: float) -> TrafficCar:
+	var best: TrafficCar = null
+	var best_gap: float = reach
+	for car in cars:
+		if car.kind == "bus" or car.state != TrafficCar.State.DRIVING or car.speed > STEAL_SPEED:
+			continue
+		for offset in car.offsets:
+			var gap: float = _flat(pos, car.global_position + car.forward() * offset) - car.radius
+			if gap < best_gap:
+				best_gap = gap
+				best = car
+	return best
+
+
+## Moves a person of the given size out of any car they overlap.
+func push_out(pos: Vector3, size: float) -> Vector3:
+	for car in cars:
+		if _flat(pos, car.global_position) > car.half_length + size + 1.0:
+			continue
+		for offset in car.offsets:
+			var out: Vector3 = pos - (car.global_position + car.forward() * offset)
+			out.y = 0.0
+			var dist: float = out.length()
+			if dist > 0.001 and dist < car.radius + size:
+				pos += out / dist * (car.radius + size - dist)
+	return pos
+
+
+## A fresh copy of a car's body, for the player to drive: { body, wheels, lights, size }.
+func copy_body(car: TrafficCar) -> Dictionary:
+	return _make_body(car.kind, car.paint)
+
+
+## The stolen car is the player's now, so this one turns up somewhere else as another car.
+func replace(car: TrafficCar) -> void:
+	car.visible = false
+	for dist: float in [RESPAWN_DIST, START_DIST, START_DIST, 0.0]:
+		if not car.visible:
+			_place(car, dist, dist == RESPAWN_DIST)
+	_share_spots()
 
 
 # --- Placing ---
@@ -252,7 +304,7 @@ func _place(car: TrafficCar, min_dist: float, out_of_sight: bool) -> void:
 		var to: Vector2i = ways[randi() % ways.size()]
 		var along: float = randf_range(0.1, 0.6)
 		var spot: Vector3 = car._straight_start(from, to).lerp(car._straight_end(from, to), along)
-		if _flat(spot, _player.global_position) < min_dist or not _is_free(car, spot):
+		if _flat(spot, _where()) < min_dist or not _is_free(car, spot):
 			continue
 		if out_of_sight and not _police.is_hidden(spot):
 			continue
@@ -279,7 +331,7 @@ func _is_free(car: TrafficCar, spot: Vector3) -> bool:
 
 
 func _is_away(pos: Vector3, dist: float) -> bool:
-	return _flat(pos, _player.global_position) > dist and _police.is_hidden(pos)
+	return _flat(pos, _where()) > dist and _police.is_hidden(pos)
 
 
 # --- Crashes ---
@@ -507,12 +559,20 @@ func _load_bus() -> Dictionary:
 	return {"scene": load(CityBuilder.CITY_PATHS["city_bus"]), "size": Vector3.ZERO}
 
 
-func _add_car(kind: String, template: Dictionary, color: Color) -> void:
+func _add_car(kind: String, color: Color) -> void:
 	var car := TrafficCar.new()
 	car.name = "%s%d" % [kind.capitalize(), cars.size()]
 	add_child(car)
 	car.mass = MASSES.get(kind, 0.7)
 	car.cruise = 9.0 if kind == "bus" else randf_range(10.5, 13.5)
+	car.paint = color
+	var made: Dictionary = _make_body(kind, color)
+	car.build(kind, made["body"], made["wheels"], made["lights"], _lights_off, made["size"])
+	cars.append(car)
+
+
+func _make_body(kind: String, color: Color) -> Dictionary:
+	var template: Dictionary = _templates[kind]
 	var body := Node3D.new()
 	var wheels: Array[Node3D] = []
 	var lights: MeshInstance3D = null
@@ -539,8 +599,7 @@ func _add_car(kind: String, template: Dictionary, color: Color) -> void:
 			var node: MeshInstance3D = _mesh(body, wheel["mesh"], _trim_mat)
 			node.position = wheel["at"]
 			wheels.append(node)
-	car.build(kind, body, wheels, lights, _lights_off, size)
-	cars.append(car)
+	return {"body": body, "wheels": wheels, "lights": lights, "size": size}
 
 
 func _mesh(parent: Node3D, mesh: Mesh, mat: Material) -> MeshInstance3D:

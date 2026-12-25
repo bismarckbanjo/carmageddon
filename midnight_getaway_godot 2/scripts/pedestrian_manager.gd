@@ -25,6 +25,7 @@ const COMBO_WINDOW: float = 3.2
 const ARENA_HALF: float = 126.0
 const HIT_RADIUS: float = 2.15
 const PERSONAL_SPACE: float = 1.3
+const HARMLESS_SPEED: float = 1.0 ## A parked car doesn't hurt anyone who walks into it.
 
 var _rigs: Array[PedRig] = [] # One shared skinned mesh + skeleton layout per model
 var _peds: Array[Pedestrian] = []
@@ -39,7 +40,8 @@ var _respawn_timer: float = 0.0
 
 var nav: PedNav = null
 
-var player_car: CarController = null
+var player_car: CarController = null ## Null while the player is on foot.
+var walker: Node3D = null ## The player, while on foot.
 var cop_cars: Array[PatrolAI] = [] ## Shared with PoliceManager.units
 
 func _ready() -> void:
@@ -112,10 +114,11 @@ func _pick_sidewalk(far_from_player: bool) -> Dictionary:
 	for _attempt in range(16):
 		var walk: Array[int] = nav.random_sidewalk()
 		spot = {"from": walk[0], "to": walk[1], "along": randf_range(0.08, 0.92), "inset": randf_range(0.35, 1.1)}
-		if not far_from_player or player_car == null:
+		var player: Node3D = walker if walker != null else player_car
+		if not far_from_player or player == null:
 			break
 		var pos: Vector3 = nav.corner_point(walk[0], spot["inset"]).lerp(nav.corner_point(walk[1], spot["inset"]), spot["along"])
-		if Vector2(pos.x - player_car.global_position.x, pos.z - player_car.global_position.z).length() > 28.0:
+		if Vector2(pos.x - player.global_position.x, pos.z - player.global_position.z).length() > 28.0:
 			break
 	return spot
 
@@ -158,7 +161,7 @@ func _physics_process(delta: float) -> void:
 			var hit: bool = false
 			if player_car != null:
 				var dp: float = Vector2(ped.global_position.x - player_car.global_position.x, ped.global_position.z - player_car.global_position.z).length()
-				if dp < HIT_RADIUS:
+				if dp < HIT_RADIUS and player_car.velocity.length() > HARMLESS_SPEED:
 					hit = ped.hit_by_car(player_car.global_position, player_car.velocity, true)
 			for cop in cop_cars:
 				if hit:
@@ -291,6 +294,21 @@ func positions() -> Array[Vector3]:
 		if is_instance_valid(ped) and ped.is_walking():
 			spots.append(ped.global_position)
 	return spots
+
+## A driver pulled out of their car, who runs for it.
+func eject_driver(pos: Vector3, away: Vector3) -> void:
+	if _rigs.is_empty():
+		return
+	var ped := Pedestrian.new()
+	_debris_container.add_child(ped)
+	ped.setup(_rigs[randi() % _rigs.size()], nav, _pick_sidewalk(false), self)
+	ped.global_position = nav.push_out(pos)
+	ped.global_position.y = nav.ground_height(pos)
+	ped.rotation.y = atan2(away.x, away.z)
+	ped.walk_dir = away
+	ped.move_speed = Pedestrian.FLEE_SPEED * 0.5
+	ped.state = Pedestrian.State.FLEEING
+	_peds.append(ped)
 
 ## A car knocked out of control hits anyone in its way. It counts for the player.
 func strike(pos: Vector3, reach: float, velocity: Vector3) -> void:
