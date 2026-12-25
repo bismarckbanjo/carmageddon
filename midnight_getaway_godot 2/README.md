@@ -27,7 +27,7 @@ All 8 uploaded pedestrian models are normalized to `1.78 m` tall, grounded at `Y
 
 At load, `scripts/ped_rig.gd` merges the slices, builds a 21-bone skeleton with smooth weights, and re-cuts the 6 debris pieces along the joints. `scripts/ped_animator.gd` animates that skeleton procedurally: a walk-to-run gait with foot IK, plus the tumble. New T-pose models (1.78 m tall, facing +Z) work without manual rigging.
 
-The 8 models have already had their surface cracks closed with `tools/close_mesh_cracks.py`. For a new decimated model, run it once on the original GLB before importing.
+The 8 models have already had their surface cracks closed (see Model Repair below).
 
 - **Light bump (`< 13 m/s`):** Launches the pedestrian tumbling across the road.
 - **High-speed impact (`>= 13 m/s`):** Shatters the pedestrian into 6 independent tumbling `RigidBody3D` body parts with spin, ground bounce, burst particles, ground decal, brief arcade hitstop + camera shake, and combo scoring (`COMBO x2`, `x3`, …). Both the **player car** and **chasing patrol car** can trigger hits.
@@ -36,3 +36,8 @@ The 8 models have already had their surface cracks closed with `tools/close_mesh
 ## Included Vehicles & City Assets
 - `assets/vehicles/` — Full-resolution 2K rigged `convertible_rigged.glb` and `patrol_rigged.glb` with steering/spin wheel pivots, headlights, brake lights, and flashing red/blue police lightbar.
 - `assets/city/` — `empire_state.glb`, `brick_corner.glb`, `sunlit_brick.glb`, `tokyo_tower.glb`, `modern_wide.glb`, `modern_tall.glb`, and `city_bus.glb`. *(The two >45 MiB Cyber Front buildings weren't synced; if you optimize them locally, drop them into `assets/city/` and register them in `scripts/city_builder.gd`.)*
+
+## Model Repair (`tools/`)
+Every pedestrian, building and bus model has already been repaired; don't run these on them again. For a new decimated model, run them once on the original GLB before importing:
+- `close_mesh_cracks.py` closes the gaps along texture seams.
+- `add_building_core.py` then adds a dark inner core to box-shaped buildings that are missing facade panels, so the sky doesn't show through. Used on all buildings except `empire_state`.
