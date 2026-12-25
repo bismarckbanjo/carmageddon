@@ -55,11 +55,15 @@ var _wheels: Array[Node3D] = []
 var _roll: float = 0.0
 var _lights: MeshInstance3D
 var _lights_off: Material
+var _body: Node3D
+var _dents: Dents ## Made on the first crash.
+var _lamp_mat: ShaderMaterial
 
 
 func build(car_kind: String, model: Node3D, wheels: Array[Node3D], lights: MeshInstance3D, lights_off: Material, size: Vector3) -> void:
 	kind = car_kind
 	add_child(model)
+	_body = model
 	_wheels = wheels
 	_lights = lights
 	_lights_off = lights_off
@@ -90,6 +94,8 @@ func place(a: Vector2i, b: Vector2i, c: Vector2i, along: float) -> void:
 	closest = INF
 	touched = false
 	speed = cruise * 0.7
+	if _dents != null:
+		_dents.ease_out(0.0)
 	_show_lights(true)
 	_follow_path()
 	reset_physics_interpolation()
@@ -137,6 +143,20 @@ func knock(new_velocity: Vector3, spin: float) -> void:
 	_spin = spin
 	wreck_time = 0.0
 	cleared = false
+
+
+## Dents the side facing `from` (world direction out of the car).
+func dent(speed: float, from: Vector3) -> void:
+	if _dents == null:
+		_dents = Dents.new()
+		for node: MeshInstance3D in _body.find_children("*", "MeshInstance3D", true, false):
+			if node in _wheels:
+				continue
+			var made: Array[ShaderMaterial] = _dents.add_mesh(node, global_transform.affine_inverse() * node.global_transform)
+			if node == _lights:
+				_lamp_mat = made[0]
+				_lights.material_override = null
+	_dents.crash(from.rotated(Vector3.UP, -yaw), Vector2(radius, half_length), speed)
 
 
 ## Returns true when it has just left the junction it was crossing.
@@ -280,5 +300,7 @@ func _finish_turn_back() -> void:
 
 
 func _show_lights(on: bool) -> void:
-	if _lights != null:
+	if _lamp_mat != null:
+		_lamp_mat.set_shader_parameter("vertex_glow", 1.0 if on else 0.1)
+	elif _lights != null:
 		_lights.material_override = null if on else _lights_off

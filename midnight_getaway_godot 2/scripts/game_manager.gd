@@ -60,6 +60,7 @@ var hitstop_timer: float = 0.0
 var alert_timer: float = 0.0
 var getaway_delay: float = 0.0
 var damage: CarDamage
+var body_damage: BodyDamage
 var nitro: Nitro
 var nitro_fill := StyleBoxFlat.new()
 var base_fov: float = 58.0
@@ -110,6 +111,10 @@ func _ready() -> void:
 	damage = CarDamage.new()
 	player.add_child(damage)
 	damage.setup(player)
+	body_damage = BodyDamage.new()
+	player.add_child(body_damage)
+	body_damage.setup(player, damage)
+	body_damage.broke.connect(func(what: String) -> void: audio.play("glass" if what == "glass" else "crash_light", -5.0))
 	health_fill.set_corner_radius_all(3)
 	health_bar.add_theme_stylebox_override("fill", health_fill)
 	nitro = Nitro.new()
@@ -209,6 +214,7 @@ func _reset_entities() -> void:
 	player.reset_pose(Vector3(12.0, 0.0, -30.0), PI * 0.5)
 	cop.reset_pose(Vector3(-12.0, 0.0, -30.0), PI * 0.5)
 	damage.reset()
+	body_damage.reset()
 	nitro.reset()
 	tire_marks.reset()
 	chase_cam.fov = base_fov
@@ -372,6 +378,7 @@ func _physics_process(delta: float) -> void:
 		_handle_pursuit(delta, dist)
 		if game_state == "playing":
 			_update_damage(delta)
+			body_damage.step(delta, police.bumped, police.bump_speed, police.bump_from)
 		if game_state == "playing":
 			_update_getaway(delta)
 		_update_hud(dist)
@@ -380,6 +387,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		dist = police.idle(delta)
 		traffic.step(delta, false)
+		body_damage.idle(delta)
 		audio.idle(delta)
 		tire_marks.idle()
 

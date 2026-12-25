@@ -315,7 +315,7 @@ func _hit_by(car: CarController, is_player: bool) -> void:
 			car.velocity += away * kick * share
 			_knock(other, other.velocity - away * kick * (1.0 - share), hit["point"], away, kick)
 			if closing > HARD_HIT:
-				car.last_hit_strength = maxf(car.last_hit_strength, closing * 0.8)
+				car.note_hit(closing * 0.8, -away)
 		elif other.state == TrafficCar.State.DRIVING:
 			_knock(other, other.velocity, hit["point"], away, 0.0)
 	if moved:
@@ -327,6 +327,8 @@ func _knock(car: TrafficCar, new_velocity: Vector3, point: Vector3, away: Vector
 	# Hit off-centre, it spins.
 	var arm: Vector3 = point - car.global_position
 	var twist: float = arm.z * -away.x - arm.x * -away.z
+	if kick > 3.0:
+		car.dent(kick, away)
 	car.knock(new_velocity, clampf(twist * kick * 0.12 / (car.mass * car.half_length), -5.0, 5.0))
 
 
