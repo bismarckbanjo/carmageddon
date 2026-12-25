@@ -40,7 +40,7 @@ var _respawn_timer: float = 0.0
 var nav: PedNav = null
 
 var player_car: CarController = null
-var cop_car: CarController = null
+var cop_cars: Array[PatrolAI] = [] ## Shared with PoliceManager.units
 
 func _ready() -> void:
 	_debris_container = Node3D.new()
@@ -138,8 +138,8 @@ func _physics_process(delta: float) -> void:
 	var car_positions: Array[Vector3] = []
 	if player_car != null:
 		car_positions.append(player_car.global_position)
-	if cop_car != null:
-		car_positions.append(cop_car.global_position)
+	for cop in cop_cars:
+		car_positions.append(cop.global_position)
 
 	_spread_out()
 
@@ -160,10 +160,12 @@ func _physics_process(delta: float) -> void:
 				var dp: float = Vector2(ped.global_position.x - player_car.global_position.x, ped.global_position.z - player_car.global_position.z).length()
 				if dp < HIT_RADIUS:
 					hit = ped.hit_by_car(player_car.global_position, player_car.velocity, true)
-			if not hit and cop_car != null:
-				var dc: float = Vector2(ped.global_position.x - cop_car.global_position.x, ped.global_position.z - cop_car.global_position.z).length()
+			for cop in cop_cars:
+				if hit:
+					break
+				var dc: float = Vector2(ped.global_position.x - cop.global_position.x, ped.global_position.z - cop.global_position.z).length()
 				if dc < HIT_RADIUS:
-					ped.hit_by_car(cop_car.global_position, cop_car.velocity, false)
+					hit = ped.hit_by_car(cop.global_position, cop.velocity, false)
 		i -= 1
 
 	# Clean up aged detached debris parts (rock-solid framerate during pileups)

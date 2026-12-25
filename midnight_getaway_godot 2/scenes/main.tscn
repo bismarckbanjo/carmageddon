@@ -1,10 +1,12 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scripts/game_manager.gd" id="1_gm"]
 [ext_resource type="Script" path="res://scripts/city_builder.gd" id="2_cb"]
 [ext_resource type="Script" path="res://scripts/car_controller.gd" id="3_cc"]
 [ext_resource type="Script" path="res://scripts/patrol_ai.gd" id="4_ai"]
 [ext_resource type="Script" path="res://scripts/pedestrian_manager.gd" id="5_pm"]
+[ext_resource type="Script" path="res://scripts/police_manager.gd" id="6_po"]
+[ext_resource type="Script" path="res://scripts/wanted_stars.gd" id="7_ws"]
 
 [sub_resource type="Environment" id="Environment_dusk"]
 background_mode = 1
@@ -57,6 +59,9 @@ script = ExtResource("3_cc")
 [node name="PatrolCar" type="Node3D" parent="."]
 script = ExtResource("4_ai")
 
+[node name="PoliceManager" type="Node3D" parent="."]
+script = ExtResource("6_po")
+
 [node name="ChaseCam" type="Camera3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 0.965926, 0.258819, 0, -0.258819, 0.965926, 0, 7, -14)
 fov = 58.0
@@ -97,6 +102,41 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.98, 0.42, 0.38, 1)
 theme_override_font_sizes/font_size = 18
 text = "HITS 0"
+
+[node name="Wanted" type="PanelContainer" parent="HUD"]
+offset_left = 16.0
+offset_top = 86.0
+offset_right = 270.0
+offset_bottom = 130.0
+theme_override_styles/panel = SubResource("StyleBox_panel")
+
+[node name="Row" type="HBoxContainer" parent="HUD/Wanted"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="HUD/Wanted/Row"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "WANTED"
+
+[node name="Stars" type="Control" parent="HUD/Wanted/Row"]
+layout_mode = 2
+script = ExtResource("7_ws")
+
+[node name="WantedAlert" type="Label" parent="HUD"]
+visible = false
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -320.0
+offset_top = 118.0
+offset_right = 320.0
+offset_bottom = 156.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(1, 0.35, 0.32, 1)
+theme_override_font_sizes/font_size = 24
+text = "WANTED LEVEL 2"
+horizontal_alignment = 1
 
 [node name="ComboPopup" type="Label" parent="HUD"]
 visible = false

@@ -37,6 +37,21 @@ The 8 models have already had their surface cracks closed (see Model Repair belo
 - `assets/vehicles/` — Full-resolution 2K rigged `convertible_rigged.glb` and `patrol_rigged.glb` with steering/spin wheel pivots, headlights, brake lights, and flashing red/blue police lightbar.
 - `assets/city/` — `empire_state.glb`, `brick_corner.glb`, `sunlit_brick.glb`, `tokyo_tower.glb`, `modern_wide.glb`, `modern_tall.glb`, and `city_bus.glb`. *(The two >45 MiB Cyber Front buildings weren't synced; if you optimize them locally, drop them into `assets/city/` and register them in `scripts/city_builder.gd`.)*
 
+### Wanted levels
+
+`scripts/police_manager.gd` raises the wanted level as the score climbs and never lowers it during a run. The tuning values are constants at the top of the file.
+
+| Level | Score | Patrol cars | Roadblocks at once |
+| --- | --- | --- | --- |
+| 1 | 0 | 1 | 0 |
+| 2 | 1,500 | 2 | 0 |
+| 3 | 4,000 | 3 | 1 |
+| 4 | 8,000 | 4 | 2 |
+| 5 | 14,000 | 5 | 2 |
+
+- Backup cars and roadblocks appear out of sight. A backup car that waits more than 4 seconds for a hidden spot may enter in view.
+- Roadblocks (`scripts/roadblock.gd`): the barricades can be smashed for +200 at the cost of some speed; the parked patrol cars are solid.
+
 ### Sidewalks, camera and saving
 
 - `scripts/ped_nav.gd` — sidewalk corners linked around each block and over the crosswalks, plus the walls and lamp posts pedestrians steer around. Built from the city at startup, so new blocks or buildings are picked up automatically.

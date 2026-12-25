@@ -7,6 +7,7 @@ class_name CityBuilder
 
 const ARENA_HALF: float = 126.0
 const CURB_HEIGHT: float = 0.24
+const ROAD_CENTERS: Array[float] = [-90.0, -30.0, 30.0, 90.0]
 const CITY_PATHS := {
 	"empire_state": "res://assets/city/empire_state.glb",
 	"brick_corner": "res://assets/city/brick_corner.glb",
@@ -57,8 +58,7 @@ func _build_ground_and_markings() -> void:
 	white_mat.albedo_color = Color(0.88, 0.91, 0.94)
 	white_mat.roughness = 0.8
 
-	var road_centers := [-90.0, -30.0, 30.0, 90.0]
-	for pos in road_centers:
+	for pos in ROAD_CENTERS:
 		for off in [-0.28, 0.28]:
 			var ns := MeshInstance3D.new()
 			var nsm := BoxMesh.new()
@@ -77,8 +77,8 @@ func _build_ground_and_markings() -> void:
 			add_child(ew)
 
 	# Crosswalk stripes at intersections
-	for rx in road_centers:
-		for rz in road_centers:
+	for rx in ROAD_CENTERS:
+		for rz in ROAD_CENTERS:
 			for i in range(-3, 4):
 				for sdir in [-1.0, 1.0]:
 					var stripe := MeshInstance3D.new()
