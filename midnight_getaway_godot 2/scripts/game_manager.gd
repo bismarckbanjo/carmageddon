@@ -2,7 +2,7 @@ extends Node3D
 
 ## Main game loop, HUD controller, camera switcher, pursuit/bust logic,
 ## destructible pedestrian combo/hitstop hooks, and optional AudioStreamGenerator
-## sound (strictly OFF by default).
+## recorded sound.
 
 @onready var city_builder: CityBuilder = $CityBuilder
 @onready var ped_manager: PedestrianManager = $PedestrianManager
@@ -83,15 +83,8 @@ var cam_modes := [
 ]
 var cam_mode_idx: int = 0
 
-# Optional procedural sound — strictly OFF by default
-var sound_enabled: bool = false
-var audio_player: AudioStreamPlayer
-var audio_playback: AudioStreamGeneratorPlayback
-var audio_sample_rate: float = 22050.0
-var eng_phase: float = 0.0
-var siren_phase: float = 0.0
-var siren_lfo: float = 0.0
-var crunch_env: float = 0.0
+var sound_enabled: bool = true
+var audio: GameAudio
 
 func _ready() -> void:
 	var colliders: Array[AABB] = city_builder.build_city()
@@ -129,8 +122,10 @@ func _ready() -> void:
 	start_btn.pressed.connect(_start_game)
 	retry_btn.pressed.connect(_start_game)
 
-	_load_best_score()
-	_update_sound_button()
+	audio = GameAudio.new()
+	add_child(audio)
+	_load_save()
+	_apply_sound()
 	_reset_entities()
 
 func _input(event: InputEvent) -> void:
@@ -143,24 +138,11 @@ func _input(event: InputEvent) -> void:
 
 func _toggle_sound() -> void:
 	sound_enabled = not sound_enabled
-	if sound_enabled and audio_player == null:
-		audio_player = AudioStreamPlayer.new()
-		var gen := AudioStreamGenerator.new()
-		gen.mix_rate = audio_sample_rate
-		gen.buffer_length = 0.1
-		audio_player.stream = gen
-		add_child(audio_player)
-		audio_player.play()
-		audio_playback = audio_player.get_stream_playback() as AudioStreamGeneratorPlayback
-	elif audio_player != null:
-		if sound_enabled and not audio_player.playing:
-			audio_player.play()
-			audio_playback = audio_player.get_stream_playback() as AudioStreamGeneratorPlayback
-		elif not sound_enabled and audio_player.playing:
-			audio_player.stop()
-	_update_sound_button()
+	_save_value("settings", "sound", sound_enabled)
+	_apply_sound()
 
-func _update_sound_button() -> void:
+func _apply_sound() -> void:
+	AudioServer.set_bus_mute(0, not sound_enabled)
 	sound_btn.text = "SOUND ON" if sound_enabled else "SOUND OFF"
 
 func _switch_camera() -> void:
@@ -193,10 +175,11 @@ func _reset_entities() -> void:
 	combo_label.visible = false
 	_update_hud(24.0)
 
-func _load_best_score() -> void:
+func _load_save() -> void:
 	var save := ConfigFile.new()
 	if save.load(SAVE_PATH) == OK:
 		best_score = int(save.get_value("scores", "best", 0))
+		sound_enabled = bool(save.get_value("settings", "sound", true))
 
 ## Keeps a new best even when the run ends early (restart or quitting mid-chase).
 func _record_best_score() -> void:
@@ -204,12 +187,15 @@ func _record_best_score() -> void:
 	if run_score <= best_score:
 		return
 	best_score = run_score
+	_save_value("scores", "best", best_score)
+
+func _save_value(section: String, key: String, value: Variant) -> void:
 	var save := ConfigFile.new()
 	save.load(SAVE_PATH) # Keep any other saved values
-	save.set_value("scores", "best", best_score)
+	save.set_value(section, key, value)
 	var err: int = save.save(SAVE_PATH)
 	if err != OK:
-		push_warning("Could not save best score (error %d)" % err)
+		push_warning("Could not save %s (error %d)" % [key, err])
 
 func _exit_tree() -> void:
 	_record_best_score()
@@ -224,6 +210,7 @@ func _start_game() -> void:
 func _on_pedestrian_struck(points: int, combo: int, is_shatter: bool, by_player: bool) -> void:
 	if game_state != "playing":
 		return
+	audio.pedestrian(is_shatter, by_player)
 	if by_player:
 		score += float(points)
 		nitro.earn_hit(combo)
@@ -232,13 +219,10 @@ func _on_pedestrian_struck(points: int, combo: int, is_shatter: bool, by_player:
 		combo_label.visible = true
 		combo_popup_timer = 1.45
 		cam_shake = minf(1.0, cam_shake + (0.48 if is_shatter else 0.22))
-		crunch_env = 1.0 if is_shatter else 0.55
 		# Brief arcade hitstop pulse on high-speed shatter
 		if is_shatter:
 			hitstop_timer = 0.045
 			Engine.time_scale = 0.22
-	else:
-		crunch_env = maxf(crunch_env, 0.35)
 
 func _on_wanted_level_changed(level: int) -> void:
 	wanted_stars.set_level(level, true)
@@ -285,7 +269,7 @@ func _on_barricade_smashed() -> void:
 	combo_label.visible = true
 	combo_popup_timer = 1.45
 	cam_shake = minf(1.0, cam_shake + 0.5)
-	crunch_env = 1.0
+	audio.play("barricade")
 
 func _process(delta: float) -> void:
 	if alert_timer > 0.0:
@@ -321,11 +305,12 @@ func _physics_process(delta: float) -> void:
 		if game_state == "playing":
 			_update_getaway(delta)
 		_update_hud(dist)
+		audio.step(delta, player, accel, police.units)
 	else:
 		dist = police.idle(delta)
+		audio.idle(delta)
 
 	_update_camera(delta)
-	_fill_audio_buffer(dist)
 
 func _handle_pursuit(delta: float, flat_dist: float) -> void:
 	if police.bumped:
@@ -361,12 +346,16 @@ func _update_damage(delta: float) -> void:
 	damage.step(delta)
 	if police.bumped:
 		damage.rammed(police.bump_speed)
+		audio.hit(maxf(police.bump_speed, 8.0))
 	if damage.is_wrecked():
+		audio.play("crash_heavy")
+		audio.play("glass")
 		_end_run("WRECKED!", ALERT_BAD, "")
 		return
 	var avoid: Vector3 = getaway.global_position if getaway.active else Vector3.INF
 	if repairs.step(delta, player.global_position, damage.health < CarDamage.MAX_HEALTH, avoid):
 		damage.repair(RepairPickups.REPAIR)
+		audio.play("repair")
 		combo_label.text = "REPAIRED"
 		combo_label.visible = true
 		combo_popup_timer = 1.45
@@ -515,34 +504,3 @@ func _clear_fraction(from: Vector3, to: Vector3) -> float:
 		if absf(to[axis]) > limit and absf(from[axis]) < limit:
 			clear = minf(clear, (signf(to[axis]) * limit - from[axis]) / (to[axis] - from[axis]))
 	return clear
-
-func _fill_audio_buffer(cop_dist: float) -> void:
-	if not sound_enabled or game_state != "playing" or audio_playback == null:
-		return
-	var frames: int = audio_playback.get_frames_available()
-	if frames <= 0:
-		return
-	var speed_norm: float = clampf(absf(player.forward_speed) / 34.0, 0.0, 1.0)
-	var eng_freq: float = 55.0 + speed_norm * 130.0
-	var siren_vol: float = maxf(0.0, 1.0 - cop_dist / 90.0) * 0.06
-	var lfo_rate: float = 6.5 if cop_dist < 22.0 else 3.2
-
-	for _i in range(frames):
-		eng_phase = fmod(eng_phase + eng_freq / audio_sample_rate, 1.0)
-		var eng_sample: float = (eng_phase * 2.0 - 1.0) * (0.04 + speed_norm * 0.04)
-
-		siren_lfo = fmod(siren_lfo + lfo_rate / audio_sample_rate, TAU)
-		var siren_freq: float = 620.0 + sin(siren_lfo) * 240.0
-		siren_phase = fmod(siren_phase + siren_freq / audio_sample_rate, 1.0)
-		var siren_sample: float = sin(siren_phase * TAU) * siren_vol
-
-		# Optional arcade crunch burst on pedestrian impact
-		var crunch_sample: float = 0.0
-		if crunch_env > 0.002:
-			crunch_sample = (randf() * 2.0 - 1.0) * crunch_env * 0.22
-			crunch_env *= 0.9985
-
-		var nitro_sample: float = (randf() * 2.0 - 1.0) * 0.07 if player.boosting else 0.0
-
-		var out: float = clampf(eng_sample + siren_sample + crunch_sample + nitro_sample, -0.65, 0.65)
-		audio_playback.push_frame(Vector2(out, out))

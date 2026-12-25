@@ -13,7 +13,7 @@ A ready-to-open **Godot 4.x** 3D getaway chase project featuring your rigged con
 - **Shift:** Nitro boost (hold while accelerating)
 - **C:** Switch camera (`CHASE` / `CLOSE` / `LOW`)
 - **R:** Restart chase
-- **M** (or **SOUND OFF** button): Toggle optional synthesized engine, siren & impact crunch audio (**off by default**)
+- **M** (or the **SOUND** button): Sound on / off. On by default; your choice is remembered
 
 ## Destructible Pedestrians (`assets/pedestrians/`)
 All 8 uploaded pedestrian models are normalized to `1.78 m` tall, grounded at `Y = 0.0`, lightly decimated (~3.6K–4.8K tris each, 512 px JPEG textures), and **pre-sliced into 6 centroid-centered mesh nodes** (`Part_Head`, `Part_Torso`, `Part_Arm_L`, `Part_Arm_R`, `Part_Leg_L`, `Part_Leg_R`):
@@ -75,11 +75,16 @@ The 8 models have already had their surface cracks closed (see Model Repair belo
 - hitting pedestrians (6, rising to 18 with a combo)
 - smashing barricades (15)
 
+### Sound
+
+- `scripts/game_audio.gd` plays the recordings in `assets/audio/`. The engine blends three recordings as the revs rise through the gears, and every police car carries its own siren, so you can hear where they are.
+- All the recordings are public domain (CC0). Sources are listed in `assets/audio/CREDITS.md`.
+
 ### Sidewalks, camera and saving
 
 - `scripts/ped_nav.gd` — sidewalk corners linked around each block and over the crosswalks, plus the walls and lamp posts pedestrians steer around. Built from the city at startup, so new blocks or buildings are picked up automatically.
 - The chase camera slides in towards the car when a building, bus or perimeter wall is in the way (`_place_camera` in `scripts/game_manager.gd`).
-- The best score is saved to `user://save.cfg` when a run ends, restarts or the game closes.
+- The best score is saved to `user://save.cfg` when a run ends, restarts or the game closes. The sound setting is kept there too.
 
 ## Model Repair (`tools/`)
 Every pedestrian, building and bus model has already been repaired; don't run these on them again. For a new decimated model, run them once on the original GLB before importing:
