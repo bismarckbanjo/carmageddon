@@ -14,6 +14,8 @@ Every recording is from [Freesound](https://freesound.org) and was released by i
 | `engine_idle.ogg` | SFX_Car_Engine_Outside_Idle.wav | GiocoSound | [401552](https://freesound.org/s/401552/) |
 | `engine_mid.ogg` | SFX_Car_Engine_Outside_RPMMed.wav | GiocoSound | [401555](https://freesound.org/s/401555/) |
 | `glass.ogg` | Crash.wav | FxKid2 | [367624](https://freesound.org/s/367624/) |
+| `horn_1.ogg` | Car Horn Honk.wav | bigmanjoe | [349922](https://freesound.org/s/349922/) |
+| `horn_2.ogg` | Car Horn Honk.wav | bigmanjoe | [349922](https://freesound.org/s/349922/) |
 | `nitro.ogg` | 13GBernardD_plynovy_kotel.wav | 13GPanska_Bernard_David | [376840](https://freesound.org/s/376840/) |
 | `repair.ogg` | Ratcheting Air Wrench Gun | deleted_user_7146007 | [383887](https://freesound.org/s/383887/) |
 | `siren_wail.ogg` | MISC_Police_Siren_Wailer_Static_001.wav | conleec | [159753](https://freesound.org/s/159753/) |

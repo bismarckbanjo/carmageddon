@@ -5,6 +5,7 @@ class_name PatrolAI
 ## stuck recovery, light rubber-banding, and flashing red/blue police lightbar.
 
 var target_car: CarController = null
+var traffic: Array[Vector2] = [] ## Civilian cars to steer around.
 var siren_timer: float = 0.0
 var stuck_timer: float = 0.0
 var recover_timer: float = 0.0
@@ -182,6 +183,9 @@ func step_ai(delta: float) -> float:
 func _point_hits_obstacle(px: float, pz: float, pad: float) -> bool:
 	if absf(px) > arena_half - pad or absf(pz) > arena_half - pad:
 		return true
+	for car in traffic:
+		if absf(car.x - px) < pad + 0.6 and absf(car.y - pz) < pad + 0.6:
+			return true
 	for box in colliders:
 		if px > box.position.x - pad and px < box.position.x + box.size.x + pad:
 			if pz > box.position.z - pad and pz < box.position.z + box.size.z + pad:

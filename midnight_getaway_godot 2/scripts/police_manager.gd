@@ -46,6 +46,8 @@ var hidden_time: float = 0.0 ## Seconds since contact was lost, towards the next
 var peak_level: int = 1
 var heat: float = 0.0
 
+var traffic: Array[Vector2] = [] ## Civilian cars, shared by Traffic.
+
 var _last_score: float = 0.0
 var _unseen_time: float = 0.0
 var _last_known: Vector3 = Vector3.ZERO
@@ -249,7 +251,7 @@ func _retire_extra_units() -> void:
 	if units.size() <= level:
 		return
 	for i in range(units.size() - 1, 0, -1):
-		if _is_hidden(units[i].global_position):
+		if is_hidden(units[i].global_position):
 			_stand_down(units[i])
 			return
 
@@ -306,7 +308,7 @@ func _recall_if_lost(unit: PatrolAI, delta: float) -> void:
 		_lost_time.erase(unit)
 		return
 	_lost_time[unit] = float(_lost_time.get(unit, 0.0)) + delta
-	if _lost_time[unit] < LOST_TIME or not _is_hidden(unit.global_position):
+	if _lost_time[unit] < LOST_TIME or not is_hidden(unit.global_position):
 		return
 	var spot: Vector3 = _pick_spot(false)
 	if spot != Vector3.INF:
@@ -320,7 +322,7 @@ func _pick_spot(allow_visible: bool) -> Vector3:
 		var dist: float = _flat_dist(spot, _player.global_position)
 		if dist < DEPLOY_NEAR or dist > DEPLOY_FAR or not _is_clear(spot, 9.0):
 			continue
-		if allow_visible or _is_hidden(spot):
+		if allow_visible or is_hidden(spot):
 			options.append(spot)
 	return options[randi() % options.size()] if not options.is_empty() else Vector3.INF
 
@@ -338,7 +340,7 @@ func _update_roadblocks(delta: float) -> void:
 			block.hit_by(unit)
 		block.age += delta
 		var dist: float = _flat_dist(block.global_position, _player.global_position)
-		if dist > 55.0 and (block.age > 40.0 or not _is_ahead(block.global_position)) and _is_hidden(block.global_position):
+		if dist > 55.0 and (block.age > 40.0 or not _is_ahead(block.global_position)) and is_hidden(block.global_position):
 			block.clear()
 		else:
 			standing += 1
@@ -371,7 +373,7 @@ func _pick_site() -> Dictionary:
 		if dist < 40.0 or dist > 130.0:
 			continue
 		var directness: float = heading.dot(to / dist)
-		if directness > best_score and _is_clear(site["pos"], 16.0) and _is_hidden(site["pos"]):
+		if directness > best_score and _is_clear(site["pos"], 16.0) and is_hidden(site["pos"]):
 			best_score = directness
 			best = site
 	return best
@@ -388,11 +390,29 @@ func _is_clear(pos: Vector3, radius: float) -> bool:
 	for block in _roadblocks:
 		if block.active and _flat_dist(block.global_position, pos) < radius + 12.0:
 			return false
+	for car in traffic:
+		if car.distance_to(Vector2(pos.x, pos.z)) < 9.0:
+			return false
 	return true
 
 
+func standing_roadblocks() -> Array[Vector3]:
+	var spots: Array[Vector3] = []
+	for block in _roadblocks:
+		if block.active:
+			spots.append(block.global_position)
+	return spots
+
+
+## Patrol cars steer around everything in `cars`, which Traffic keeps up to date.
+func watch_traffic(cars: Array[Vector2]) -> void:
+	traffic = cars
+	for unit: PatrolAI in units + _reserve:
+		unit.traffic = cars
+
+
 ## Off screen, or behind a building.
-func _is_hidden(pos: Vector3) -> bool:
+func is_hidden(pos: Vector3) -> bool:
 	var eye: Vector3 = _camera.global_position
 	for side: Vector3 in [Vector3.ZERO, Vector3(12, 0, 0), Vector3(-12, 0, 0), Vector3(0, 0, 12), Vector3(0, 0, -12)]:
 		var point: Vector3 = pos + side + Vector3(0.0, 1.0, 0.0)
