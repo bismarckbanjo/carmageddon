@@ -18,6 +18,11 @@ extends Node3D
 @onready var combo_label: Label = $HUD/ComboPopup
 @onready var wanted_stars: WantedStars = $HUD/Wanted/Row/Stars
 @onready var alert_label: Label = $HUD/WantedAlert
+@onready var evade_label: Label = $HUD/EvadeLabel
+@onready var getaway: GetawayPoint = $GetawayPoint
+@onready var getaway_row: Control = $HUD/Getaway
+@onready var getaway_arrow: GetawayArrow = $HUD/Getaway/Arrow
+@onready var getaway_label: Label = $HUD/Getaway/Label
 @onready var speed_label: Label = $HUD/BottomLeft/VBox/SpeedRow/SpeedNum
 @onready var badge_label: Label = $HUD/BottomLeft/VBox/Badge
 @onready var dist_label: Label = $HUD/BottomRight/VBox/ThreatHead/DistVal
@@ -29,6 +34,7 @@ extends Node3D
 @onready var start_panel: Control = $HUD/StartOverlay
 @onready var start_btn: Button = $HUD/StartOverlay/Card/StartBtn
 @onready var gameover_panel: Control = $HUD/GameOverOverlay
+@onready var go_title: Label = $HUD/GameOverOverlay/Card/Title
 @onready var go_summary: Label = $HUD/GameOverOverlay/Card/Summary
 @onready var retry_btn: Button = $HUD/GameOverOverlay/Card/RetryBtn
 
@@ -44,8 +50,15 @@ var orbit_time: float = 0.0
 var combo_popup_timer: float = 0.0
 var hitstop_timer: float = 0.0
 var alert_timer: float = 0.0
+var getaway_delay: float = 0.0
 
 const BARRICADE_POINTS: int = 200
+const UNSEEN_PAY: float = 0.2 # Share of driving points earned while out of sight
+const GETAWAY_LEVEL: int = 3 # Wanted level that opens the getaway
+const GETAWAY_DELAY: float = 6.0
+const GETAWAY_BONUS: float = 0.5 # Share of the score added for escaping
+const ALERT_BAD := Color(1.0, 0.35, 0.32)
+const ALERT_GOOD := Color(0.35, 1.0, 0.6)
 const SAVE_PATH: String = "user://save.cfg"
 const CAM_CLEARANCE: float = 0.6 # Gap kept between the camera and walls
 var cam_obstacles: Array[AABB] = []
@@ -81,6 +94,8 @@ func _ready() -> void:
 	ped_manager.player_car = player
 	police.setup(player, cop, chase_cam, colliders)
 	police.level_changed.connect(_on_wanted_level_changed)
+	police.level_dropped.connect(_on_wanted_level_dropped)
+	police.tipped_off.connect(func() -> void: _show_alert("A WITNESS CALLED IT IN", ALERT_BAD))
 	police.barricade_smashed.connect(_on_barricade_smashed)
 	ped_manager.cop_cars = police.units
 	ped_manager.pedestrian_struck.connect(_on_pedestrian_struck)
@@ -136,6 +151,8 @@ func _reset_entities() -> void:
 	wanted_stars.set_level(1, false)
 	alert_label.visible = false
 	alert_timer = 0.0
+	getaway.close()
+	getaway_delay = GETAWAY_DELAY
 	ped_manager.respawn_all()
 	elapsed = 0.0
 	score = 0.0
@@ -200,9 +217,37 @@ func _on_wanted_level_changed(level: int) -> void:
 	var news: String = "MORE UNITS INBOUND"
 	if PoliceManager.ROADBLOCKS[level - 1] > PoliceManager.ROADBLOCKS[level - 2]:
 		news = "ROADBLOCKS AHEAD" if PoliceManager.ROADBLOCKS[level - 2] == 0 else "MORE ROADBLOCKS"
-	alert_label.text = "WANTED LEVEL %d  -  %s" % [level, news]
+	_show_alert("WANTED LEVEL %d  -  %s" % [level, news], ALERT_BAD)
+
+func _on_wanted_level_dropped(level: int) -> void:
+	wanted_stars.set_level(level, true)
+	_show_alert("HEAT DROPPED TO LEVEL %d" % level, ALERT_GOOD)
+
+func _show_alert(text: String, color: Color) -> void:
+	alert_label.text = text
+	alert_label.add_theme_color_override("font_color", color)
 	alert_label.visible = true
 	alert_timer = 2.8
+
+## Opens the getaway once the chase is serious, and ends the run when it's reached unseen.
+func _update_getaway(delta: float) -> void:
+	if getaway.active:
+		getaway.update_look(delta, police.in_contact)
+		if getaway.contains(player.global_position):
+			if not police.in_contact:
+				_escape()
+			elif alert_timer <= 0.0:
+				_show_alert("LOSE THE POLICE FIRST", ALERT_BAD)
+	elif police.peak_level >= GETAWAY_LEVEL:
+		getaway_delay -= delta
+		if getaway_delay <= 0.0:
+			getaway.open_at(police.pick_getaway())
+			_show_alert("GETAWAY OPEN  -  FOLLOW THE ARROW", ALERT_GOOD)
+
+func _escape() -> void:
+	var bonus: int = int(score * GETAWAY_BONUS)
+	score += float(bonus)
+	_end_run("ESCAPED!", ALERT_GOOD, "Getaway bonus +%d" % bonus)
 
 func _on_barricade_smashed() -> void:
 	score += float(BARRICADE_POINTS)
@@ -240,6 +285,8 @@ func _physics_process(delta: float) -> void:
 		player.step_drive(delta, accel, steer, drift)
 		dist = police.step(delta, score)
 		_handle_pursuit(delta, dist)
+		if game_state == "playing":
+			_update_getaway(delta)
 		_update_hud(dist)
 	else:
 		dist = police.idle(delta)
@@ -256,7 +303,7 @@ func _handle_pursuit(delta: float, flat_dist: float) -> void:
 
 	if police.bumped:
 		bust_meter += 22.0
-	elif flat_dist < 8.5:
+	elif flat_dist < 8.5 and police.in_contact:
 		# Each extra unit boxing you in adds a little.
 		bust_meter += (1.0 - flat_dist / 8.5) * 34.0 * (1.0 + 0.2 * (police.close_units - 1)) * delta
 	elif flat_dist > 11.0:
@@ -268,21 +315,32 @@ func _handle_pursuit(delta: float, flat_dist: float) -> void:
 		score += 120.0
 		near_miss_cooldown = 3.0
 
-	score += delta * (10.0 + absf(player.forward_speed) * 1.45 + (35.0 if player.is_drifting else 0.0))
+	# Driving pays far less while nobody is chasing.
+	var chase_pay: float = 1.0 if police.in_contact else UNSEEN_PAY
+	score += delta * chase_pay * (10.0 + absf(player.forward_speed) * 1.45 + (35.0 if player.is_drifting else 0.0))
 
 	if bust_meter >= 100.0:
 		bust_meter = 100.0
 		_trigger_game_over()
 
 func _trigger_game_over() -> void:
+	_end_run("BUSTED!", ALERT_BAD, "")
+
+func _end_run(title: String, color: Color, extra: String) -> void:
 	game_state = "gameover"
 	Engine.time_scale = 1.0
+	hitstop_timer = 0.0
+	go_title.text = title
+	go_title.add_theme_color_override("font_color", color)
 	var final_score: int = int(floor(score))
 	_record_best_score()
 	best_label.text = str(best_score)
 	var mins: int = int(elapsed) / 60
 	var secs: int = int(elapsed) % 60
-	go_summary.text = "Survived %02d:%02d  |  Score %d  |  Hits %d  |  Top %d MPH  |  Wanted %d" % [mins, secs, final_score, ped_manager.get_total_hits(), top_mph, police.level]
+	go_summary.text = "Survived %02d:%02d  |  Score %d  |  Hits %d  |  Top %d MPH  |  Wanted %d" % [mins, secs, final_score, ped_manager.get_total_hits(), top_mph, police.peak_level]
+	if not extra.is_empty():
+		go_summary.text = extra + "\n" + go_summary.text
+	_update_escape_hud()
 	gameover_panel.visible = true
 
 func _update_hud(dist: float) -> void:
@@ -307,9 +365,27 @@ func _update_hud(dist: float) -> void:
 	else:
 		badge_label.visible = false
 
+	_update_escape_hud()
 	dist_label.text = "%d m" % roundi(dist)
 	bust_bar.value = clampf(bust_meter, 0.0, 100.0)
 	bust_pct.text = "%d%%" % roundi(bust_meter)
+
+func _update_escape_hud() -> void:
+	evade_label.visible = game_state == "playing" and not police.in_contact
+	if evade_label.visible:
+		if police.level > 1:
+			evade_label.text = "OUT OF SIGHT  -  HEAT DROPS IN %d" % ceili(police.evade_left())
+		else:
+			evade_label.text = "OUT OF SIGHT"
+	getaway_row.visible = game_state == "playing" and getaway.active
+	if getaway_row.visible:
+		var to: Vector3 = getaway.global_position - player.global_position
+		var view: Vector3 = -chase_cam.global_basis.z
+		var angle: float = Vector2(view.x, view.z).angle_to(Vector2(to.x, to.z))
+		var color: Color = GetawayPoint.SEEN_COLOR if police.in_contact else GetawayPoint.CLEAR_COLOR
+		getaway_arrow.point(angle, color)
+		getaway_label.text = "GETAWAY  %d m" % roundi(Vector2(to.x, to.z).length())
+		getaway_label.add_theme_color_override("font_color", color)
 
 func _update_camera(delta: float) -> void:
 	if game_state == "menu":
