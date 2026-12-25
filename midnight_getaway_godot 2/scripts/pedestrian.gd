@@ -2,7 +2,7 @@ extends Node3D
 class_name Pedestrian
 
 ## Destructible arcade pedestrian (Carmageddon-style).
-## Strolls along sidewalks/crosswalks, flees from approaching cars,
+## Strolls along sidewalks and crosswalks (see PedNav), flees from approaching cars,
 ## tumbles on light bumps, and shatters into 6 independent RigidBody3D
 ## body parts (head, torso, arms, legs) on high-speed impact.
 ## The skeleton comes from PedRig and all body motion from PedAnimator.
@@ -14,13 +14,15 @@ const FLEE_SPEED: float = 5.4
 const FLEE_START_DIST: float = 14.5
 const FLEE_STOP_DIST: float = 18.0 ## Wider than the start distance so peds don't dither.
 const LOOK_DIST: float = 24.0
+const CROSS_CHANCE: float = 0.45 ## At each corner: cross the road rather than round the block.
+const STEP_SPEED: float = 1.6 ## Vertical speed on and off the curb.
 
 var state: State = State.STROLLING
 var walk_dir: Vector3 = Vector3.FORWARD
 var walk_speed: float = 2.1
 var move_speed: float = 0.0
 var turn_rate: float = 0.0
-var turn_timer: float = 0.0
+var crowd_push: Vector3 = Vector3.ZERO ## Set by the manager to keep peds apart.
 var tumble_vel: Vector3 = Vector3.ZERO
 var tumble_spin: Vector3 = Vector3.ZERO
 var life_timer: float = 0.0
@@ -30,16 +32,27 @@ var skeleton: Skeleton3D = null
 var animator: PedAnimator = null
 var _rig: PedRig = null
 var _manager: Node = null
+var _nav: PedNav = null
+var _from: int = 0
+var _to: int = 0
+var _inset: float = 0.7
+var _leg_time: float = 0.0
+var _wall_side: float = 0.0
 
-func setup(rig: PedRig, spawn_pos: Vector3, manager: Node) -> void:
+func setup(rig: PedRig, nav: PedNav, spot: Dictionary, manager: Node) -> void:
 	_manager = manager
-	global_position = Vector3(spawn_pos.x, 0.0, spawn_pos.z)
+	_nav = nav
+	_from = spot["from"]
+	_to = spot["to"]
+	_inset = spot["inset"]
+	var start: Vector3 = nav.corner_point(_from, _inset)
+	var goal: Vector3 = nav.corner_point(_to, _inset)
+	global_position = nav.push_out(start.lerp(goal, spot["along"]))
+	global_position.y = nav.ground_height(global_position)
 	walk_speed = randf_range(1.6, 2.6)
 	move_speed = walk_speed
-	var angle: float = randf() * TAU
-	walk_dir = Vector3(sin(angle), 0.0, cos(angle))
-	rotation = Vector3(0.0, angle, 0.0)
-	turn_timer = randf_range(2.5, 6.0)
+	walk_dir = (goal - start).normalized()
+	rotation = Vector3(0.0, atan2(walk_dir.x, walk_dir.z), 0.0)
 
 	if rig != null:
 		_rig = rig
@@ -74,16 +87,21 @@ func _update_ai(delta: float, car_positions: Array[Vector3], arena_half: float) 
 			walk_dir = away.normalized()
 		target_speed = FLEE_SPEED
 	else:
-		state = State.STROLLING
-		turn_timer -= delta
-		if turn_timer <= 0.0:
-			turn_timer = randf_range(2.5, 6.5)
-			var turn: float = randf_range(-1.2, 1.2)
-			var a: float = atan2(walk_dir.x, walk_dir.z) + turn
-			walk_dir = Vector3(sin(a), 0.0, cos(a))
+		if state == State.FLEEING:
+			# Panic over: head back to the nearest sidewalk.
+			state = State.STROLLING
+			_to = _nav.nearest_node(global_position, _inset)
+			_from = _to
+			_leg_time = 0.0
+		_follow_sidewalk(delta)
 
 	var limit: float = arena_half - 6.0
 	_steer_off_edge(limit)
+	if crowd_push != Vector3.ZERO:
+		walk_dir = (walk_dir + crowd_push * 0.9).normalized()
+	var detour: Array = _nav.steer_around(global_position, walk_dir, 0.5 + move_speed * 0.35, _wall_side)
+	walk_dir = detour[0]
+	_wall_side = detour[1]
 
 	# Turn the body with a smoothed yaw rate, slow down through sharp turns, and always
 	# travel the way the body faces so the feet never skate sideways.
@@ -98,12 +116,30 @@ func _update_ai(delta: float, car_positions: Array[Vector3], arena_half: float) 
 	move_speed = move_toward(move_speed, target_speed, (14.0 if fleeing else 4.0) * delta)
 	global_position += Vector3(sin(rotation.y), 0.0, cos(rotation.y)) * move_speed * delta
 
-	# Keep inside arena perimeter
+	# Keep out of walls and inside the arena perimeter
+	global_position = _nav.push_out(global_position)
 	global_position.x = clampf(global_position.x, -limit, limit)
 	global_position.z = clampf(global_position.z, -limit, limit)
+	global_position.y = move_toward(global_position.y, _nav.ground_height(global_position), STEP_SPEED * delta)
 
 	if animator != null:
 		animator.locomote(delta, move_speed, turn_rate, _look_yaw(nearest_car, nearest_dist))
+
+func _follow_sidewalk(delta: float) -> void:
+	_leg_time += delta
+	var goal: Vector3 = _nav.corner_point(_to, _inset)
+	var to_goal := Vector3(goal.x - global_position.x, 0.0, goal.z - global_position.z)
+	if to_goal.length() < 1.2 or _leg_time > 45.0:
+		var next: int = _nav.next_node(_from, _to, CROSS_CHANCE)
+		_from = _to
+		_to = next
+		_leg_time = 0.0
+		goal = _nav.corner_point(_to, _inset)
+		to_goal = Vector3(goal.x - global_position.x, 0.0, goal.z - global_position.z)
+	walk_dir = to_goal.normalized()
+
+func is_walking() -> bool:
+	return state == State.STROLLING or state == State.FLEEING
 
 ## At the arena edge, strollers turn back inside and fleeing peds run along the edge.
 ## Only an outward heading is changed, so the turn can finish while still at the edge.
@@ -143,7 +179,14 @@ func _update_tumble(delta: float) -> void:
 
 	# Clearance shrinks as the body goes from upright to lying flat.
 	var upright: float = absf(basis.y.y)
-	var clearance: float = 0.14 + 0.72 * upright
+	var clearance: float = 0.14 + 0.72 * upright + _nav.ground_height(global_position)
+	# Bounce off walls instead of sailing through them.
+	var clear_pos: Vector3 = _nav.push_out(global_position, 0.3)
+	if clear_pos.x != global_position.x:
+		tumble_vel.x = absf(tumble_vel.x) * 0.4 * signf(clear_pos.x - global_position.x)
+	if clear_pos.z != global_position.z:
+		tumble_vel.z = absf(tumble_vel.z) * 0.4 * signf(clear_pos.z - global_position.z)
+	global_position = clear_pos
 	if global_position.y < clearance:
 		global_position.y = clearance if tumble_vel.y < -3.0 else lerpf(global_position.y, clearance, 1.0 - exp(-20.0 * delta))
 		if tumble_vel.y < -3.0:

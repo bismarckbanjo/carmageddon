@@ -24,6 +24,7 @@ const MAX_DECALS: int = 30
 const COMBO_WINDOW: float = 3.2
 const ARENA_HALF: float = 126.0
 const HIT_RADIUS: float = 2.15
+const PERSONAL_SPACE: float = 1.3
 
 var _rigs: Array[PedRig] = [] # One shared skinned mesh + skeleton layout per model
 var _peds: Array[Pedestrian] = []
@@ -35,6 +36,8 @@ var _combo: int = 0
 var _combo_timer: float = 0.0
 var _total_hits: int = 0
 var _respawn_timer: float = 0.0
+
+var nav: PedNav = null
 
 var player_car: CarController = null
 var cop_car: CarController = null
@@ -50,17 +53,26 @@ func _ready() -> void:
 
 	_ensure_ground_collider()
 	_load_ped_rigs()
-	respawn_all()
+
+## Call once the city exists; pedestrians spawn on the next respawn_all().
+func setup_city(city: CityBuilder) -> void:
+	nav = PedNav.new(city)
+	# Raised pavement, so debris lands on it instead of sinking in.
+	for pad in city.sidewalks:
+		var center: Vector2 = pad.get_center()
+		_add_static_box(Vector3(center.x, city.CURB_HEIGHT * 0.5, center.y), Vector3(pad.size.x, city.CURB_HEIGHT, pad.size.y))
 
 func _ensure_ground_collider() -> void:
+	_add_static_box(Vector3(0.0, -0.5, 0.0), Vector3(ARENA_HALF * 2.5, 1.0, ARENA_HALF * 2.5))
+
+func _add_static_box(center: Vector3, size: Vector3) -> void:
 	var body := StaticBody3D.new()
-	body.name = "GroundCollider"
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(ARENA_HALF * 2.5, 1.0, ARENA_HALF * 2.5)
+	box.size = size
 	shape.shape = box
-	shape.position = Vector3(0.0, -0.5, 0.0)
 	body.add_child(shape)
+	body.position = center
 	add_child(body)
 
 func _load_ped_rigs() -> void:
@@ -89,34 +101,31 @@ func respawn_all() -> void:
 	_combo_timer = 0.0
 	_total_hits = 0
 
-	if _rigs.is_empty():
+	if _rigs.is_empty() or nav == null:
 		return
 	for _i in range(TARGET_PED_COUNT):
 		_spawn_one(false)
 
-func _pick_spawn_position(far_from_player: bool) -> Vector3:
-	var road_coords := [-90.0, -30.0, 30.0, 90.0]
+## A stretch of sidewalk to spawn on: { from, to, along (0..1), inset }.
+func _pick_sidewalk(far_from_player: bool) -> Dictionary:
+	var spot: Dictionary = {}
 	for _attempt in range(16):
-		var along_x: bool = randf() > 0.5
-		var road: float = road_coords[randi() % road_coords.size()]
-		var side: float = -1.0 if randf() < 0.5 else 1.0
-		var offset: float = randf_range(5.5, 11.5) * side
-		var along: float = randf_range(-ARENA_HALF + 14.0, ARENA_HALF - 14.0)
-		var pos := Vector3(along, 0.0, road + offset) if along_x else Vector3(road + offset, 0.0, along)
-		if far_from_player and player_car != null:
-			var d: float = Vector2(pos.x - player_car.global_position.x, pos.z - player_car.global_position.z).length()
-			if d < 28.0:
-				continue
-		return pos
-	return Vector3(30.0, 0.0, 38.0)
+		var walk: Array[int] = nav.random_sidewalk()
+		spot = {"from": walk[0], "to": walk[1], "along": randf_range(0.08, 0.92), "inset": randf_range(0.35, 1.1)}
+		if not far_from_player or player_car == null:
+			break
+		var pos: Vector3 = nav.corner_point(walk[0], spot["inset"]).lerp(nav.corner_point(walk[1], spot["inset"]), spot["along"])
+		if Vector2(pos.x - player_car.global_position.x, pos.z - player_car.global_position.z).length() > 28.0:
+			break
+	return spot
 
 func _spawn_one(far_from_player: bool) -> void:
-	if _rigs.is_empty():
+	if _rigs.is_empty() or nav == null:
 		return
 	var ped := Pedestrian.new()
 	var rig: PedRig = _rigs[randi() % _rigs.size()]
 	_debris_container.add_child(ped)
-	ped.setup(rig, _pick_spawn_position(far_from_player), self)
+	ped.setup(rig, nav, _pick_sidewalk(far_from_player), self)
 	_peds.append(ped)
 
 func _physics_process(delta: float) -> void:
@@ -131,6 +140,8 @@ func _physics_process(delta: float) -> void:
 		car_positions.append(player_car.global_position)
 	if cop_car != null:
 		car_positions.append(cop_car.global_position)
+
+	_spread_out()
 
 	# Update pedestrians & check collisions against player & patrol car
 	var i: int = _peds.size() - 1
@@ -172,6 +183,28 @@ func _physics_process(delta: float) -> void:
 	if _respawn_timer > 1.5 and _peds.size() < TARGET_PED_COUNT:
 		_respawn_timer = 0.0
 		_spawn_one(true)
+
+## Nudges peds that are about to walk through each other apart.
+func _spread_out() -> void:
+	for ped in _peds:
+		if is_instance_valid(ped):
+			ped.crowd_push = Vector3.ZERO
+	for a in _peds.size():
+		if not is_instance_valid(_peds[a]) or not _peds[a].is_walking():
+			continue
+		for b in range(a + 1, _peds.size()):
+			if not is_instance_valid(_peds[b]) or not _peds[b].is_walking():
+				continue
+			var gap: Vector3 = _peds[a].global_position - _peds[b].global_position
+			gap.y = 0.0
+			var dist_sq: float = gap.length_squared()
+			if dist_sq > PERSONAL_SPACE * PERSONAL_SPACE:
+				continue
+			var dist: float = sqrt(dist_sq)
+			var away: Vector3 = gap / dist if dist > 0.01 else Vector3.RIGHT
+			var push: Vector3 = away * (1.0 - dist / PERSONAL_SPACE)
+			_peds[a].crowd_push += push
+			_peds[b].crowd_push -= push
 
 func register_debris_parts(bodies: Array[RigidBody3D]) -> void:
 	for b in bodies:
@@ -241,7 +274,7 @@ func _spawn_ground_decal(pos: Vector3) -> void:
 	disc.material = mat
 	decal.mesh = disc
 	_fx_container.add_child(decal)
-	decal.global_position = Vector3(pos.x, 0.025, pos.z)
+	decal.global_position = Vector3(pos.x, nav.ground_height(pos) + 0.025, pos.z)
 	_decals.append(decal)
 
 	while _decals.size() > MAX_DECALS:
