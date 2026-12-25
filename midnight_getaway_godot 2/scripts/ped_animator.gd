@@ -221,6 +221,10 @@ func _solve_leg(i: int, hip: Vector3, ankle: Vector3, foot_pitch: float) -> void
 
 func begin_tumble() -> void:
 	_time = 0.0
+	_remember_pose()
+
+
+func _remember_pose() -> void:
 	_tumble_from.clear()
 	for b in PedRig.BONE_COUNT:
 		_tumble_from.append(skeleton.get_bone_pose_rotation(b))
@@ -259,11 +263,49 @@ func tumble(delta: float, energy: float) -> void:
 	_apply(_pelvis_rest)
 
 	# Ease out of whatever stride pose the impact interrupted.
-	var blend: float = smoothstep(0.0, 0.18, _time)
-	if blend < 1.0:
-		for b in PedRig.BONE_COUNT:
-			skeleton.set_bone_pose_rotation(b, _tumble_from[b].slerp(skeleton.get_bone_pose_rotation(b), blend))
-		skeleton.set_bone_pose_position(B.HIPS, _tumble_from_pos.lerp(_pelvis_rest, blend))
+	_ease_from_pose(smoothstep(0.0, 0.18, _time))
+
+
+func _ease_from_pose(blend: float) -> void:
+	if blend >= 1.0:
+		return
+	for b in PedRig.BONE_COUNT:
+		skeleton.set_bone_pose_rotation(b, _tumble_from[b].slerp(skeleton.get_bone_pose_rotation(b), blend))
+	skeleton.set_bone_pose_position(B.HIPS, _tumble_from_pos.lerp(_pelvis_rest, blend))
+
+
+# --- Driving ---------------------------------------------------------------------------
+
+func begin_sit() -> void:
+	_time = 0.0
+	_remember_pose()
+
+
+## At the wheel. `steer` is -1 (right) to 1 (left).
+func sit(delta: float, steer: float) -> void:
+	_time += delta
+	_look = lerpf(_look, steer * 0.45, 1.0 - exp(-6.0 * delta))
+	_anim[B.HIPS] = _rot(-0.2, 0.0, 0.0)
+	_anim[B.SPINE] = _rot(-0.16, 0.0, 0.0)
+	_anim[B.CHEST] = _rot(-0.08 + sin(_time * 1.7) * 0.01, 0.0, -_look * 0.1)
+	_anim[B.NECK] = _rot(0.0, _look * 0.4, 0.0)
+	_anim[B.HEAD] = _rot(0.02, _look, 0.0)
+	for i in 2:
+		var side: float = 1.0 if i == 0 else -1.0
+		# Hands ride up and down the wheel as it turns.
+		var lift: float = -side * _look * 0.45
+		var arm: int = B.CLAV_L if i == 0 else B.CLAV_R
+		_anim[arm] = _anim[B.CHEST]
+		_anim[arm + 1] = Quaternion(Vector3.BACK, side * 0.16) * _rot(-0.55 - lift * 0.5, 0.0, 0.0)
+		_anim[arm + 2] = _rot(-1.45 - lift, -side * 0.12, 0.0)
+		_anim[arm + 3] = _rot(-1.35 - lift, -side * 0.12, 0.0)
+		var thigh: int = B.THIGH_L if i == 0 else B.THIGH_R
+		_anim[thigh] = Quaternion(Vector3.UP, side * 0.1) * _rot(-1.45, 0.0, 0.0)
+		_anim[thigh + 1] = _rot(-0.6, 0.0, 0.0)
+		_anim[thigh + 2] = _rot(-0.35, 0.0, 0.0)
+		_anim[thigh + 3] = _anim[thigh + 2]
+	_apply(_pelvis_rest)
+	_ease_from_pose(smoothstep(0.0, 0.4, _time))
 
 
 # --- Shared ----------------------------------------------------------------------------

@@ -395,7 +395,9 @@ horizontal_alignment = 1
 [node name="Subtitle" type="Label" parent="HUD/StartOverlay/Card"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.75, 0.82, 0.9, 1)
-text = "WASD / Arrows: Drive   Space: Drift   Shift: Nitro
+text = "On foot   WASD / Arrows: Walk   Shift: Run   E: Steal a car
+Driving   WASD / Arrows: Drive   Space: Drift   Shift: Nitro
+Steal the convertible, or step in front of a car to stop it.
 Lose the police, then reach the getaway to escape.
 C: Camera   R: Restart   M: Sound   Esc: Pause"
 horizontal_alignment = 1
@@ -403,7 +405,7 @@ horizontal_alignment = 1
 [node name="StartBtn" type="Button" parent="HUD/StartOverlay/Card"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
-text = "START CHASE"
+text = "START"
 
 [node name="GameOverOverlay" type="ColorRect" parent="HUD"]
 visible = false

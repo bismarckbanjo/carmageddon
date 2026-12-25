@@ -9,6 +9,7 @@ signal level_changed(level: int)
 signal barricade_smashed
 signal level_dropped(level: int)
 signal tipped_off
+signal called_out ## The first unit is on its way.
 
 const MAX_LEVEL: int = 5
 const LEVEL_SCORES: Array[int] = [0, 1500, 4000, 8000, 14000] ## Heat (score earned while seen) for each level.
@@ -35,7 +36,8 @@ const TIP_TIME: float = 12.0 ## At level 1, a witness gives the player away afte
 const SEARCH_RADIUS: float = 75.0
 const SEARCH_TIME: float = 9.0
 
-var level: int = 1
+var calm: bool = true ## No crime reported yet, so there are no police about.
+var level: int = 0 ## 0 until then.
 var units: Array[PatrolAI] = [] ## Cars in the chase. Shared by reference; never reassign.
 var bumped: bool = false ## A unit rammed the player this tick.
 var bump_speed: float = 0.0 ## Closing speed of that ram.
@@ -44,7 +46,7 @@ var close_units: int = 0 ## Units near enough to raise the bust meter.
 
 var in_contact: bool = true ## Some unit can see the player, or just did.
 var hidden_time: float = 0.0 ## Seconds since contact was lost, towards the next drop.
-var peak_level: int = 1
+var peak_level: int = 0
 var heat: float = 0.0
 
 var traffic: Array[Vector2] = [] ## Civilian cars, shared by Traffic.
@@ -56,7 +58,6 @@ var _search_time: Dictionary = {}
 
 var _player: CarController
 var _camera: Camera3D
-var _lead: PatrolAI
 var _reserve: Array[PatrolAI] = []
 var _roadblocks: Array[Roadblock] = []
 var _walls: Array[AABB] = [] ## Buildings and buses only, for line of sight.
@@ -71,11 +72,10 @@ var _lost_time: Dictionary = {}
 
 func setup(player: CarController, lead: PatrolAI, camera: Camera3D, colliders: Array[AABB]) -> void:
 	_player = player
-	_lead = lead
 	_camera = camera
 	_colliders = colliders
 	_walls = colliders.duplicate()
-	units.append(lead)
+	_reserve.append(lead)
 	for i in range(1, MAX_LEVEL):
 		var unit: PatrolAI = _make_car("Backup%d" % i)
 		unit.colliders = colliders
@@ -91,30 +91,60 @@ func setup(player: CarController, lead: PatrolAI, camera: Camera3D, colliders: A
 
 
 func reset() -> void:
-	while units.size() > 1:
+	while not units.is_empty():
 		_stand_down(units[-1])
 	for block in _roadblocks:
 		block.clear()
-	level = 1
+	calm = true
+	level = 0
 	bumped = false
 	close_units = 0
 	_bump_timer = 0.0
 	_deploy_wait = 0.0
 	_roadblock_timer = 0.0
 	_lost_time.clear()
-	in_contact = true
+	in_contact = false
 	hidden_time = 0.0
-	peak_level = 1
+	peak_level = 0
 	heat = 0.0
 	_last_score = 0.0
 	_unseen_time = 0.0
 	_last_known = _player.global_position
 	_search_time.clear()
-	_lead.clear_ai()
+	for unit: PatrolAI in _reserve:
+		unit.visible = false
+
+
+## A crime was reported: one unit heads for where the player is now.
+func report(score: float) -> void:
+	if not calm:
+		return
+	calm = false
+	level = 1
+	peak_level = 1
+	heat = 0.0
+	_last_score = score
+	_unseen_time = CONTACT_GRACE
+	_last_known = _player.global_position
+	var spot: Vector3 = _pick_spot(false)
+	if spot == Vector3.INF:
+		spot = _pick_spot(true)
+	if spot == Vector3.INF:
+		spot = pick_getaway() # Always far away
+	var unit: PatrolAI = _reserve.pop_front()
+	units.append(unit)
+	unit.visible = true
+	_place_unit(unit, spot)
+	unit.search_point = _last_known
+	unit.responding = true
+	_search_time[unit] = 0.0
+	called_out.emit()
 
 
 ## One tick of the chase. Returns the distance to the nearest unit.
 func step(delta: float, score: float) -> float:
+	if calm:
+		return INF
 	_update_contact(delta)
 	if in_contact:
 		heat += maxf(0.0, score - _last_score)

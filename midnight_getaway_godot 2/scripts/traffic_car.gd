@@ -19,6 +19,7 @@ const SPIN_FRICTION: float = 2.6
 
 var state: State = State.DRIVING
 var kind: String = ""
+var paint := Color.WHITE
 var mass: float = 0.7 ## Player and patrol cars are 1.
 var cruise: float = 11.0
 var radius: float = 1.0
