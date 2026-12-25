@@ -121,6 +121,7 @@ var ride: StolenRide
 var left_cars: Array[Dictionary] = [] # Standing where the player left them, the convertible first
 var target: Variant = null # What the player is getting into: a TrafficCar, one of left_cars or null
 var crime: bool = false # Something has been stolen, so the clock is running
+var car_known: bool = false # The police have chased the player in this car
 var still_time: float = 0.0
 var interact: bool = false # Get in / out was pressed this tick
 var menu_closed: bool = false # B also closes the pause menu; that press doesn't count
@@ -813,7 +814,7 @@ func _drive_off() -> void:
 	ride.reset()
 	damage.top_level = false
 	damage.transform = Transform3D.IDENTITY
-	var known: bool = false # The police have seen the player in this car.
+	car_known = false
 	if target is TrafficCar:
 		var car: TrafficCar = target
 		player.reset_pose(car.global_position, car.yaw)
@@ -823,7 +824,7 @@ func _drive_off() -> void:
 		traffic.replace(car)
 	else:
 		var left: Dictionary = target
-		known = left["known"]
+		car_known = left["known"]
 		player.reset_pose(left["at"].origin, left["at"].basis.get_euler().y)
 		damage.restore(left["health"])
 		if left["kind"] == StolenRide.CONVERTIBLE:
@@ -845,7 +846,7 @@ func _drive_off() -> void:
 	if not crime:
 		crime = true
 		_show_alert("GET CLEAR BEFORE IT'S REPORTED", ALERT_GOOD)
-	elif not known and not police.calm and not police.in_contact:
+	elif not car_known and not police.calm and not police.in_contact:
 		_clean_swap()
 
 ## A new car that nobody saw the player take.
@@ -898,7 +899,7 @@ func _leave_car() -> void:
 	left_cars.append({
 		"node": copy, "at": at, "boxes": boxes, "kind": ride.kind, "paint": ride.paint, "health": damage.health,
 		"state": body_damage.save_state() if ride.is_convertible() else { "dents": ride.save_dents() },
-		"known": crime and not police.calm, "driven": crime,
+		"known": crime and (car_known or not police.calm), "driven": crime,
 	})
 	# Tow the oldest one away once there are too many, but not from under the player's nose.
 	if left_cars.size() > MAX_LEFT_CARS:
