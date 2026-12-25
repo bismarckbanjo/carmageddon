@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://u2kue7kp48sg"
 path.s3tc="res://.godot/imported/empire_state_0.jpg-0b5e554bc9923a4220c0f0f46f1dc04c.s3tc.ctex"
+path.etc2="res://.godot/imported/empire_state_0.jpg-0b5e554bc9923a4220c0f0f46f1dc04c.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/city/empire_state_0.jpg"
-dest_files=["res://.godot/imported/empire_state_0.jpg-0b5e554bc9923a4220c0f0f46f1dc04c.s3tc.ctex"]
+dest_files=["res://.godot/imported/empire_state_0.jpg-0b5e554bc9923a4220c0f0f46f1dc04c.s3tc.ctex", "res://.godot/imported/empire_state_0.jpg-0b5e554bc9923a4220c0f0f46f1dc04c.etc2.ctex"]
 
 [params]
 

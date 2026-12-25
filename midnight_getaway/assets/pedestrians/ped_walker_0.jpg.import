@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://c6s8a6jpdknb4"
 path.s3tc="res://.godot/imported/ped_walker_0.jpg-d76e7f5d0f05544bc55fc6620e61d303.s3tc.ctex"
+path.etc2="res://.godot/imported/ped_walker_0.jpg-d76e7f5d0f05544bc55fc6620e61d303.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/pedestrians/ped_walker_0.jpg"
-dest_files=["res://.godot/imported/ped_walker_0.jpg-d76e7f5d0f05544bc55fc6620e61d303.s3tc.ctex"]
+dest_files=["res://.godot/imported/ped_walker_0.jpg-d76e7f5d0f05544bc55fc6620e61d303.s3tc.ctex", "res://.godot/imported/ped_walker_0.jpg-d76e7f5d0f05544bc55fc6620e61d303.etc2.ctex"]
 
 [params]
 

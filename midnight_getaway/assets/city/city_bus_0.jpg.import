@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://umm1w71nbvpt"
 path.s3tc="res://.godot/imported/city_bus_0.jpg-6616852174fa20eac45ad817475c671c.s3tc.ctex"
+path.etc2="res://.godot/imported/city_bus_0.jpg-6616852174fa20eac45ad817475c671c.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/city/city_bus_0.jpg"
-dest_files=["res://.godot/imported/city_bus_0.jpg-6616852174fa20eac45ad817475c671c.s3tc.ctex"]
+dest_files=["res://.godot/imported/city_bus_0.jpg-6616852174fa20eac45ad817475c671c.s3tc.ctex", "res://.godot/imported/city_bus_0.jpg-6616852174fa20eac45ad817475c671c.etc2.ctex"]
 
 [params]
 
