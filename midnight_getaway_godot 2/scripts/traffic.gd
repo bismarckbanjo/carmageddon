@@ -316,6 +316,8 @@ func _hit_by(car: CarController, is_player: bool) -> void:
 			_knock(other, other.velocity - away * kick * (1.0 - share), hit["point"], away, kick)
 			if closing > HARD_HIT:
 				car.note_hit(closing * 0.8, -away)
+				if car is PatrolAI: # It has already checked its own hits this tick.
+					(car as PatrolAI).dent(closing * 0.8, -away)
 		elif other.state == TrafficCar.State.DRIVING:
 			_knock(other, other.velocity, hit["point"], away, 0.0)
 	if moved:
