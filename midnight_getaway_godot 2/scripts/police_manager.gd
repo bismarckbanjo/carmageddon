@@ -2,13 +2,16 @@ extends Node3D
 class_name PoliceManager
 
 ## Wanted levels: as the score climbs, more patrol cars join the chase and roadblocks
-## go up ahead. Cars are created once at startup and reused, so nothing loads mid-chase.
+## go up ahead. Break line of sight and they search where they last saw the player; stay
+## hidden long enough and the level drops. Cars are created once at startup and reused, so nothing loads mid-chase.
 
 signal level_changed(level: int)
 signal barricade_smashed
+signal level_dropped(level: int)
+signal tipped_off
 
 const MAX_LEVEL: int = 5
-const LEVEL_SCORES: Array[int] = [0, 1500, 4000, 8000, 14000] ## Score needed for each level.
+const LEVEL_SCORES: Array[int] = [0, 1500, 4000, 8000, 14000] ## Heat (score earned while seen) for each level.
 const ROADBLOCKS: Array[int] = [0, 0, 1, 2, 2] ## Roadblocks standing at once, per level.
 const ROADBLOCK_DELAY: Array[float] = [0.0, 0.0, 12.0, 9.0, 6.0] ## Seconds between them.
 const FLANKS: Array[float] = [0.0, 5.0, -5.0, 9.0, -9.0] ## Metres to each side a unit aims for.
@@ -21,10 +24,31 @@ const DEPLOY_PATIENCE: float = 4.0 ## Seconds to wait for a spot the player can'
 const LOST_DIST: float = 95.0
 const LOST_TIME: float = 6.0
 
+const SIGHT_AHEAD: float = 60.0 ## How far a unit sees in front of it...
+const SIGHT_BEHIND: float = 20.0 ## ...and to the rear.
+const SIGHT_ROADBLOCK: float = 45.0
+const EYE_HEIGHT := Vector3(0.0, 1.3, 0.0)
+const CONTACT_GRACE: float = 1.2 ## Units still know where the player is just after losing sight.
+const EVADE_BASE: float = 5.0 ## Seconds hidden to drop a level...
+const EVADE_PER_LEVEL: float = 0.5 ## ...plus this for each level.
+const TIP_TIME: float = 12.0 ## At level 1, a witness gives the player away after this long.
+const SEARCH_RADIUS: float = 75.0
+const SEARCH_TIME: float = 9.0
+
 var level: int = 1
 var units: Array[PatrolAI] = [] ## Cars in the chase. Shared by reference; never reassign.
 var bumped: bool = false ## A unit rammed the player this tick.
 var close_units: int = 0 ## Units near enough to raise the bust meter.
+
+var in_contact: bool = true ## Some unit can see the player, or just did.
+var hidden_time: float = 0.0 ## Seconds since contact was lost, towards the next drop.
+var peak_level: int = 1
+var heat: float = 0.0
+
+var _last_score: float = 0.0
+var _unseen_time: float = 0.0
+var _last_known: Vector3 = Vector3.ZERO
+var _search_time: Dictionary = {}
 
 var _player: CarController
 var _camera: Camera3D
@@ -74,18 +98,35 @@ func reset() -> void:
 	_deploy_wait = 0.0
 	_roadblock_timer = 0.0
 	_lost_time.clear()
+	in_contact = true
+	hidden_time = 0.0
+	peak_level = 1
+	heat = 0.0
+	_last_score = 0.0
+	_unseen_time = 0.0
+	_last_known = _player.global_position
+	_search_time.clear()
+	_lead.clear_ai()
 
 
 ## One tick of the chase. Returns the distance to the nearest unit.
 func step(delta: float, score: float) -> float:
-	_update_level(score)
-	_deploy_backup(delta)
+	_update_contact(delta)
+	if in_contact:
+		heat += maxf(0.0, score - _last_score)
+	_last_score = score
+	_update_level()
+	if in_contact:
+		_deploy_backup(delta)
+	_retire_extra_units()
 	_update_roadblocks(delta)
 	for unit in units:
+		_update_search(unit, delta)
 		unit.step_ai(delta)
 	_separate_cars(delta)
-	for unit in units.slice(1):
-		_recall_if_lost(unit, delta)
+	if in_contact:
+		for unit in units.slice(1):
+			_recall_if_lost(unit, delta)
 	return nearest_distance()
 
 
@@ -105,13 +146,121 @@ func nearest_distance() -> float:
 	return nearest
 
 
-func _update_level(score: float) -> void:
+## Seconds left until the level drops, if the player stays hidden.
+func evade_left() -> float:
+	return maxf(0.0, EVADE_BASE + EVADE_PER_LEVEL * level - hidden_time)
+
+
+## Road spots at the edge of town, far from the player and clear of buses.
+func pick_getaway() -> Vector3:
+	var best: Array[Vector3] = []
+	for spot in _spots:
+		if maxf(absf(spot.x), absf(spot.z)) < 80.0 or _flat_dist(spot, _player.global_position) < 100.0:
+			continue
+		var blocked: bool = false
+		for wall in _walls:
+			blocked = blocked or wall.grow(GetawayPoint.RADIUS + 1.0).has_point(spot)
+		if not blocked:
+			best.append(spot)
+	return best[randi() % best.size()]
+
+
+func _update_contact(delta: float) -> void:
+	if bumped or _player_in_sight():
+		_unseen_time = 0.0
+	else:
+		_unseen_time += delta
+	in_contact = _unseen_time < CONTACT_GRACE
+	if in_contact:
+		hidden_time = 0.0
+		_last_known = _player.global_position + _player.velocity * 0.8
+		return
+	hidden_time += delta
+	if level > 1 and evade_left() <= 0.0:
+		level -= 1
+		heat = LEVEL_SCORES[level - 1]
+		hidden_time = 0.0
+		level_dropped.emit(level)
+	elif level == 1 and hidden_time >= TIP_TIME:
+		hidden_time = 0.0
+		_last_known = _player.global_position
+		for unit in units:
+			unit.search_point = _last_known
+			unit.responding = true
+			_search_time[unit] = 0.0
+		tipped_off.emit()
+
+
+func _player_in_sight() -> bool:
+	for unit in units:
+		var to: Vector3 = _player.global_position - unit.global_position
+		var ahead: bool = Vector3(sin(unit.yaw), 0.0, cos(unit.yaw)).dot(to) > 0.0
+		if to.length() < (SIGHT_AHEAD if ahead else SIGHT_BEHIND) and _has_line_of_sight(unit.global_position):
+			return true
+	for block in _roadblocks:
+		if block.active and _flat_dist(block.global_position, _player.global_position) < SIGHT_ROADBLOCK and _has_line_of_sight(block.global_position):
+			return true
+	return false
+
+
+func _has_line_of_sight(from: Vector3) -> bool:
+	for wall in _walls:
+		if wall.intersects_segment(from + EYE_HEIGHT, _player.global_position + EYE_HEIGHT) != null:
+			return false
+	return true
+
+
+## Out of contact, units check the last known position, then fan out around it.
+func _update_search(unit: PatrolAI, delta: float) -> void:
+	if in_contact:
+		unit.search_point = Vector3.INF
+		unit.responding = false
+		return
+	_search_time[unit] = float(_search_time.get(unit, 0.0)) + delta
+	if unit.search_point == Vector3.INF:
+		unit.search_point = _last_known if unit == _nearest_to(_last_known) else _pick_search_spot()
+	elif _search_time[unit] < SEARCH_TIME and _flat_dist(unit.global_position, unit.search_point) > 10.0:
+		return
+	else:
+		unit.search_point = _pick_search_spot()
+		unit.responding = false
+	_search_time[unit] = 0.0
+
+
+func _pick_search_spot() -> Vector3:
+	var options: Array[Vector3] = []
+	for spot in _spots:
+		if _flat_dist(spot, _last_known) < SEARCH_RADIUS:
+			options.append(spot)
+	return options[randi() % options.size()] if not options.is_empty() else _last_known
+
+
+func _nearest_to(pos: Vector3) -> PatrolAI:
+	var best: PatrolAI = units[0]
+	for unit in units:
+		if _flat_dist(unit.global_position, pos) < _flat_dist(best.global_position, pos):
+			best = unit
+	return best
+
+
+## After a level drop, surplus backup leaves once the player isn't looking.
+func _retire_extra_units() -> void:
+	if units.size() <= level:
+		return
+	for i in range(units.size() - 1, 0, -1):
+		if _is_hidden(units[i].global_position):
+			_stand_down(units[i])
+			return
+
+
+func _update_level() -> void:
 	var earned: int = 1
 	for i in LEVEL_SCORES.size():
-		if score >= LEVEL_SCORES[i]:
+		if heat >= LEVEL_SCORES[i]:
 			earned = i + 1
 	if earned > level:
 		level = earned
+		peak_level = maxi(peak_level, level)
 		_roadblock_timer = 2.0
 		level_changed.emit(level)
 
@@ -193,7 +342,7 @@ func _update_roadblocks(delta: float) -> void:
 		else:
 			standing += 1
 
-	if standing >= ROADBLOCKS[level - 1]:
+	if not in_contact or standing >= ROADBLOCKS[level - 1]:
 		return
 	_roadblock_timer -= delta
 	if _roadblock_timer > 0.0:

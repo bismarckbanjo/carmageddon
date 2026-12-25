@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/game_manager.gd" id="1_gm"]
 [ext_resource type="Script" path="res://scripts/city_builder.gd" id="2_cb"]
@@ -7,6 +7,8 @@
 [ext_resource type="Script" path="res://scripts/pedestrian_manager.gd" id="5_pm"]
 [ext_resource type="Script" path="res://scripts/police_manager.gd" id="6_po"]
 [ext_resource type="Script" path="res://scripts/wanted_stars.gd" id="7_ws"]
+[ext_resource type="Script" path="res://scripts/getaway_point.gd" id="8_gp"]
+[ext_resource type="Script" path="res://scripts/getaway_arrow.gd" id="9_ga"]
 
 [sub_resource type="Environment" id="Environment_dusk"]
 background_mode = 1
@@ -61,6 +63,9 @@ script = ExtResource("4_ai")
 
 [node name="PoliceManager" type="Node3D" parent="."]
 script = ExtResource("6_po")
+
+[node name="GetawayPoint" type="Node3D" parent="."]
+script = ExtResource("8_gp")
 
 [node name="ChaseCam" type="Camera3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 0.965926, 0.258819, 0, -0.258819, 0.965926, 0, 7, -14)
@@ -122,6 +127,39 @@ text = "WANTED"
 [node name="Stars" type="Control" parent="HUD/Wanted/Row"]
 layout_mode = 2
 script = ExtResource("7_ws")
+
+[node name="EvadeLabel" type="Label" parent="HUD"]
+visible = false
+offset_left = 22.0
+offset_top = 134.0
+offset_right = 360.0
+offset_bottom = 158.0
+theme_override_colors/font_color = Color(0.35, 1, 0.6, 1)
+theme_override_font_sizes/font_size = 14
+text = "OUT OF SIGHT"
+
+[node name="Getaway" type="HBoxContainer" parent="HUD"]
+visible = false
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -90.0
+offset_top = 24.0
+offset_right = 90.0
+offset_bottom = 60.0
+grow_horizontal = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="Arrow" type="Control" parent="HUD/Getaway"]
+custom_minimum_size = Vector2(36, 36)
+layout_mode = 2
+script = ExtResource("9_ga")
+
+[node name="Label" type="Label" parent="HUD/Getaway"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "GETAWAY  120 m"
 
 [node name="WantedAlert" type="Label" parent="HUD"]
 visible = false
@@ -293,6 +331,7 @@ horizontal_alignment = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(0.75, 0.82, 0.9, 1)
 text = "WASD / Arrows: Drive   Space: Drift
+Lose the police, then reach the getaway to escape.
 C: Camera   R: Restart   M: Sound (Off by default)"
 horizontal_alignment = 1
 

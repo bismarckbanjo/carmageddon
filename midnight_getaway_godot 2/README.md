@@ -39,9 +39,9 @@ The 8 models have already had their surface cracks closed (see Model Repair belo
 
 ### Wanted levels
 
-`scripts/police_manager.gd` raises the wanted level as the score climbs and never lowers it during a run. The tuning values are constants at the top of the file.
+`scripts/police_manager.gd` raises the wanted level as points are earned in view of the police, and drops it when they lose the player. The tuning values are constants at the top of the file.
 
-| Level | Score | Patrol cars | Roadblocks at once |
+| Level | Points while seen | Patrol cars | Roadblocks at once |
 | --- | --- | --- | --- |
 | 1 | 0 | 1 | 0 |
 | 2 | 1,500 | 2 | 0 |
@@ -51,6 +51,13 @@ The 8 models have already had their surface cracks closed (see Model Repair belo
 
 - Backup cars and roadblocks appear out of sight. A backup car that waits more than 4 seconds for a hidden spot may enter in view.
 - Roadblocks (`scripts/roadblock.gd`): the barricades can be smashed for +200 at the cost of some speed; the parked patrol cars are solid.
+
+### Escaping
+
+- Patrol cars need line of sight (60 m ahead, 20 m behind). When they lose it, they search around the last known position and slow for sharp turns, so quick changes of direction shake them off.
+- Staying hidden for 5.5 to 7.5 seconds drops the wanted level by one. At level 1, a witness gives the player away after 12 seconds.
+- Reaching level 3 opens a getaway point at the edge of town, shown by an arrow and a beam of light (`scripts/getaway_point.gd`). Reaching it unseen ends the run as an escape, with 50% added to the score.
+- Driving earns only 20% of the usual points while out of sight.
 
 ### Sidewalks, camera and saving
 

@@ -8,6 +8,12 @@ var target_car: CarController = null
 var siren_timer: float = 0.0
 var stuck_timer: float = 0.0
 var recover_timer: float = 0.0
+const SEARCH_SPEED: float = 25.0
+const CORNER_SPEED: float = 11.0 ## Units slow to this in sharp turns, so good cornering loses them.
+const CORNER_BRAKING: float = 34.0
+
+var search_point: Vector3 = Vector3.INF ## Where to look when the player is out of sight.
+var responding: bool = false ## Racing to a tip-off rather than searching slowly.
 var flank: float = 0.0 ## Sideways aim offset (m), so several units spread out.
 
 var red_light: OmniLight3D
@@ -97,18 +103,24 @@ func update_lightbar(delta: float, dist_to_player: float) -> void:
 func clear_ai() -> void:
 	stuck_timer = 0.0
 	recover_timer = 0.0
+	search_point = Vector3.INF
+	responding = false
 
 func step_ai(delta: float) -> float:
 	if target_car == null:
 		update_lightbar(delta, 30.0)
 		return 30.0
 
-	var diff: Vector3 = target_car.global_position - global_position
+	var searching: bool = search_point != Vector3.INF
+	var goal: Vector3 = search_point if searching else target_car.global_position
+	var diff: Vector3 = goal - global_position
 	var dist: float = Vector2(diff.x, diff.z).length()
 
 	var lead_t: float = minf(0.65, dist / 45.0)
-	var target_pos: Vector3 = target_car.global_position + target_car.velocity * lead_t
-	if flank != 0.0 and dist > 12.0:
+	var target_pos: Vector3 = goal
+	if not searching:
+		target_pos += target_car.velocity * lead_t
+	if not searching and flank != 0.0 and dist > 12.0:
 		target_pos += Vector3(cos(target_car.yaw), 0.0, -sin(target_car.yaw)) * flank
 	var to_target: Vector3 = target_pos - global_position
 	var desired_yaw: float = atan2(to_target.x, to_target.z)
@@ -152,9 +164,15 @@ func step_ai(delta: float) -> float:
 		accel_cmd = -1.0
 		steer_cmd = -steer_cmd
 
-	var max_cop_spd: float = 39.0 if dist > 42.0 else (34.5 if dist > 20.0 else 31.5)
+	var max_cop_spd: float = 37.0 if dist > 42.0 else (33.5 if dist > 20.0 else 31.5)
+	if searching and not responding:
+		max_cop_spd = SEARCH_SPEED
+	if absf(forward_speed) > CORNER_SPEED:
+		var sharpness: float = clampf((absf(angle_diff) - 0.2) / 0.7, 0.0, 1.0)
+		var corner_cap: float = lerpf(max_cop_spd, CORNER_SPEED, sharpness)
+		max_cop_spd = minf(max_cop_spd, maxf(forward_speed - CORNER_BRAKING * delta, corner_cap))
 	step_drive(delta, accel_cmd, steer_cmd, false, max_cop_spd)
-	update_lightbar(delta, dist)
+	update_lightbar(delta, 30.0 if searching else dist)
 	return dist
 
 func _point_hits_obstacle(px: float, pz: float, pad: float) -> bool:
