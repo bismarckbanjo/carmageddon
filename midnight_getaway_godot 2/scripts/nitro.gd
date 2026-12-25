@@ -11,6 +11,7 @@ const MIN_TO_START: float = 8.0 ## Stops the boost stuttering on an empty tank.
 const DRIFT_RATE: float = 14.0 ## Per second of cornering on the handbrake.
 const DRIFT_MIN_SPEED: float = 10.0
 const NEAR_MISS: float = 20.0
+const TRAFFIC_MISS: float = 10.0
 const BARRICADE: float = 15.0
 const HIT: float = 6.0 ## Per combo step, up to COMBO_CAP.
 const COMBO_CAP: int = 3

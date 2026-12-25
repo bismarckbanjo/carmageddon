@@ -70,6 +70,7 @@ const GETAWAY_DELAY: float = 6.0
 const GETAWAY_BONUS: float = 0.5 # Share of the score added for escaping
 const ALERT_BAD := Color(1.0, 0.35, 0.32)
 const ALERT_GOOD := Color(0.35, 1.0, 0.6)
+const TRAFFIC_MISS_POINTS: int = 60
 const SAVE_PATH: String = "user://save.cfg"
 const CAM_CLEARANCE: float = 0.6 # Gap kept between the camera and walls
 var cam_obstacles: Array[AABB] = []
@@ -86,6 +87,7 @@ var cam_mode_idx: int = 0
 var sound_enabled: bool = true
 var audio: GameAudio
 var tire_marks: TireMarks
+var traffic: Traffic
 
 func _ready() -> void:
 	var colliders: Array[AABB] = city_builder.build_city()
@@ -116,6 +118,12 @@ func _ready() -> void:
 	police.barricade_smashed.connect(_on_barricade_smashed)
 	ped_manager.cop_cars = police.units
 	ped_manager.pedestrian_struck.connect(_on_pedestrian_struck)
+
+	traffic = Traffic.new()
+	add_child(traffic)
+	traffic.setup(player, police, ped_manager, colliders)
+	traffic.near_miss.connect(_on_traffic_near_miss)
+	police.watch_traffic(traffic.spots)
 
 	sound_btn.pressed.connect(_toggle_sound)
 	cam_btn.pressed.connect(_switch_camera)
@@ -168,6 +176,7 @@ func _reset_entities() -> void:
 	getaway.close()
 	getaway_delay = GETAWAY_DELAY
 	ped_manager.respawn_all()
+	traffic.reset()
 	elapsed = 0.0
 	score = 0.0
 	top_mph = 0
@@ -266,6 +275,15 @@ func _escape() -> void:
 	score += float(bonus)
 	_end_run("ESCAPED!", ALERT_GOOD, "Getaway bonus +%d" % bonus)
 
+func _on_traffic_near_miss() -> void:
+	if game_state != "playing":
+		return
+	score += float(TRAFFIC_MISS_POINTS)
+	nitro.earn(Nitro.TRAFFIC_MISS)
+	combo_label.text = "NEAR MISS  +%d" % TRAFFIC_MISS_POINTS
+	combo_label.visible = true
+	combo_popup_timer = 1.0
+
 func _on_barricade_smashed() -> void:
 	damage.hurt(CarDamage.BARRICADE_DAMAGE)
 	nitro.earn(Nitro.BARRICADE)
@@ -304,6 +322,7 @@ func _physics_process(delta: float) -> void:
 		nitro.step(delta, Input.is_action_pressed("nitro"), accel > 0.0, steer)
 		player.step_drive(delta, accel, steer, drift)
 		dist = police.step(delta, score)
+		traffic.step(delta, true)
 		_handle_pursuit(delta, dist)
 		if game_state == "playing":
 			_update_damage(delta)
@@ -314,6 +333,7 @@ func _physics_process(delta: float) -> void:
 		tire_marks.step(delta, police.units)
 	else:
 		dist = police.idle(delta)
+		traffic.step(delta, false)
 		audio.idle(delta)
 		tire_marks.idle()
 

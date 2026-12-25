@@ -71,9 +71,18 @@ The 8 models have already had their surface cracks closed (see Model Repair belo
 `scripts/nitro.gd` holds the meter and its tuning values. A full tank lasts about three seconds and raises top speed by a third. Runs start with 35 of 100. It refills from:
 
 - drifting around corners (14 per second)
+- near misses with traffic (10)
 - near misses with the police (20)
 - hitting pedestrians (6, rising to 18 with a combo)
 - smashing barricades (15)
+
+### Traffic
+- 20 cars and 2 buses drive the avenues (`scripts/traffic.gd`, `scripts/traffic_car.gd`). They keep right, take turns at junctions, stop for people and roadblocks, and turn round if the road is shut.
+- Drivers pull over and honk when you bear down on them.
+- Passing a car at speed with about a metre to spare is a near miss: 60 points and some nitro.
+- A tap just stops a car. A harder hit throws it, and it can take other cars and pedestrians with it. Your car loses health and speed too, and buses are much heavier. Wrecks are cleared once they're out of sight.
+- Police steer around traffic but also crash into it.
+- Car models are from the [Cars Pack](https://quaternius.com/packs/cars.html) by Quaternius (CC0).
 
 ### Drifting
 

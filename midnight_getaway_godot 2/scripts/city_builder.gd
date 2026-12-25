@@ -7,6 +7,7 @@ class_name CityBuilder
 
 const ARENA_HALF: float = 126.0
 const CURB_HEIGHT: float = 0.24
+const BUS_FACING: float = PI * 0.5 ## The bus model is built along X; this turns its front to +Z.
 const ROAD_CENTERS: Array[float] = [-90.0, -30.0, 30.0, 90.0]
 const CITY_PATHS := {
 	"empire_state": "res://assets/city/empire_state.glb",
@@ -226,15 +227,15 @@ func _place_buildings_and_buses() -> void:
 	for s in skyline:
 		_place_model(s[0], s[1], s[2], s[3], false, 0.0)
 
-	# Parked roadside city buses (~3.95m tall / ~11.4m long relative to ~5.2m cars)
+	# Buses parked along the curb, clear of the junctions and lanes (~3.95m tall / ~11.4m long relative to ~5.2m cars)
 	var buses := [
-		[Vector2( 38, -22), 0.0],
-		[Vector2(-38,  22), PI],
-		[Vector2( 22,  38), PI * 0.5],
-		[Vector2(-82, -38), -PI * 0.5],
+		[Vector2(40.2,  -8), PI],
+		[Vector2(-40.2,   8), 0.0],
+		[Vector2(  8,  40.2), PI * 0.5],
+		[Vector2(-70, -40.2), -PI * 0.5],
 	]
 	for b in buses:
-		_place_model("city_bus", b[0], 3.95, b[1], true, 0.15)
+		_place_model("city_bus", b[0], 3.95, float(b[1]) + BUS_FACING, true, 0.15)
 
 func _place_model(key: String, xz: Vector2, target_height: float, rot_y: float, add_collider: bool, shrink: float) -> void:
 	if not _templates.has(key):

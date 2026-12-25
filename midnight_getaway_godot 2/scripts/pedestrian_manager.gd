@@ -284,5 +284,19 @@ func _spawn_ground_decal(pos: Vector3) -> void:
 		if is_instance_valid(old):
 			old.queue_free()
 
+## Where people are, for drivers to watch out for.
+func positions() -> Array[Vector3]:
+	var spots: Array[Vector3] = []
+	for ped in _peds:
+		if is_instance_valid(ped) and ped.is_walking():
+			spots.append(ped.global_position)
+	return spots
+
+## A car knocked out of control hits anyone in its way. It counts for the player.
+func strike(pos: Vector3, reach: float, velocity: Vector3) -> void:
+	for ped in _peds:
+		if is_instance_valid(ped) and ped.is_walking() and Vector2(ped.global_position.x - pos.x, ped.global_position.z - pos.z).length() < reach:
+			ped.hit_by_car(pos, velocity, true)
+
 func get_total_hits() -> int:
 	return _total_hits

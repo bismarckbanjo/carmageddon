@@ -248,6 +248,9 @@ func step_drive(delta: float, accel_input: float, steer_input: float, handbrake:
 func travel_yaw() -> float:
 	return yaw - slide
 
+func nose() -> Vector3:
+	return Vector3(sin(yaw), 0.0, cos(yaw))
+
 ## The two back wheels, which do the skidding.
 func rear_wheels() -> Array[Node3D]:
 	return wheel_nodes.slice(2, 4)
