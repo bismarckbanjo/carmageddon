@@ -14,6 +14,7 @@ class_name CarController
 @export var collision_radius: float = 1.55
 @export var arena_half: float = 126.0
 @export var is_player: bool = true
+@export var full_lights: bool = true ## Off for extra patrol cars: the renderer caps lights per scene.
 
 var velocity: Vector3 = Vector3.ZERO
 var yaw: float = 0.0
@@ -90,7 +91,7 @@ func _attach_lights() -> void:
 	var parent_node: Node3D = chassis_node if chassis_node != null else self
 
 	# Dual forward headlight SpotLight3Ds (car faces +Z in local rig space, so rotate 180 deg around Y)
-	for lx in [-0.68, 0.68]:
+	for lx in ([-0.68, 0.68] if full_lights else [0.0]):
 		var spot := SpotLight3D.new()
 		spot.position = Vector3(lx, 0.34, 2.55)
 		spot.rotation_degrees = Vector3(-8.0, 180.0, 0.0)
@@ -101,6 +102,8 @@ func _attach_lights() -> void:
 		spot.spot_angle_attenuation = 1.35
 		spot.shadow_enabled = false
 		parent_node.add_child(spot)
+	if not full_lights:
+		return
 
 	# Dual rear brake/tail OmniLight3Ds
 	brake_light_l = OmniLight3D.new()
@@ -198,6 +201,10 @@ func step_drive(delta: float, accel_input: float, steer_input: float, handbrake:
 	rotation = Vector3(0.0, yaw, 0.0)
 	_apply_rig_visuals(accel_input < -0.1 or is_drifting)
 
+## Moves the car out of any wall it was shoved into.
+func settle() -> void:
+	_resolve_collisions()
+
 func _resolve_collisions() -> void:
 	var lim: float = arena_half - collision_radius
 	if global_position.x > lim:
@@ -223,6 +230,15 @@ func _resolve_collisions() -> void:
 		var max_x: float = box.position.x + box.size.x
 		var min_z: float = box.position.z
 		var max_z: float = box.position.z + box.size.z
+
+		if global_position.x > min_x and global_position.x < max_x and global_position.z > min_z and global_position.z < max_z:
+			# Centre is inside: leave through the nearest side.
+			var out_x: float = min_x if global_position.x - min_x < max_x - global_position.x else max_x
+			var out_z: float = min_z if global_position.z - min_z < max_z - global_position.z else max_z
+			if absf(out_x - global_position.x) < absf(out_z - global_position.z):
+				global_position.x = out_x + signf(out_x - global_position.x) * 0.01
+			else:
+				global_position.z = out_z + signf(out_z - global_position.z) * 0.01
 
 		var cx: float = clampf(global_position.x, min_x, max_x)
 		var cz: float = clampf(global_position.z, min_z, max_z)

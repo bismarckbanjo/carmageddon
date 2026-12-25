@@ -8,6 +8,7 @@ var target_car: CarController = null
 var siren_timer: float = 0.0
 var stuck_timer: float = 0.0
 var recover_timer: float = 0.0
+var flank: float = 0.0 ## Sideways aim offset (m), so several units spread out.
 
 var red_light: OmniLight3D
 var blue_light: OmniLight3D
@@ -33,15 +34,17 @@ func _setup_lightbar() -> void:
 	red_light.light_energy = 6.0
 	parent_node.add_child(red_light)
 
+	if model_root != null:
+		_find_lightbar_mats(model_root)
+	if not full_lights:
+		return # One light alternates between both colours.
+
 	blue_light = OmniLight3D.new()
 	blue_light.position = Vector3(-0.42, 1.55, -0.05)
 	blue_light.light_color = Color(0.12, 0.44, 1.0)
 	blue_light.omni_range = 20.0
 	blue_light.light_energy = 6.0
 	parent_node.add_child(blue_light)
-
-	if model_root != null:
-		_find_lightbar_mats(model_root)
 
 func _find_lightbar_mats(node: Node) -> void:
 	if node is MeshInstance3D:
@@ -77,7 +80,11 @@ func update_lightbar(delta: float, dist_to_player: float) -> void:
 	var strobe: float = 1.0 if (int(floor(siren_timer * 2.5)) % 4 == 0) else 0.05
 
 	if red_light != null:
-		red_light.light_energy = flash_r * 9.0
+		if blue_light == null:
+			red_light.light_color = Color(1.0, 0.12, 0.18) if phase == 0 else Color(0.12, 0.44, 1.0)
+			red_light.light_energy = 9.0
+		else:
+			red_light.light_energy = flash_r * 9.0
 	if blue_light != null:
 		blue_light.light_energy = flash_b * 9.0
 	if red_mat != null:
@@ -86,6 +93,10 @@ func update_lightbar(delta: float, dist_to_player: float) -> void:
 		blue_mat.emission_energy_multiplier = 0.3 + flash_b * 4.5
 	if center_mat != null:
 		center_mat.emission_energy_multiplier = strobe * 3.5
+
+func clear_ai() -> void:
+	stuck_timer = 0.0
+	recover_timer = 0.0
 
 func step_ai(delta: float) -> float:
 	if target_car == null:
@@ -97,6 +108,8 @@ func step_ai(delta: float) -> float:
 
 	var lead_t: float = minf(0.65, dist / 45.0)
 	var target_pos: Vector3 = target_car.global_position + target_car.velocity * lead_t
+	if flank != 0.0 and dist > 12.0:
+		target_pos += Vector3(cos(target_car.yaw), 0.0, -sin(target_car.yaw)) * flank
 	var to_target: Vector3 = target_pos - global_position
 	var desired_yaw: float = atan2(to_target.x, to_target.z)
 	var angle_diff: float = wrapf(desired_yaw - yaw, -PI, PI)

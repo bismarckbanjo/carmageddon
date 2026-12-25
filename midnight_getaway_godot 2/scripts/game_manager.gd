@@ -8,6 +8,7 @@ extends Node3D
 @onready var ped_manager: PedestrianManager = $PedestrianManager
 @onready var player: CarController = $PlayerCar
 @onready var cop: PatrolAI = $PatrolCar
+@onready var police: PoliceManager = $PoliceManager
 @onready var chase_cam: Camera3D = $ChaseCam
 
 @onready var time_label: Label = $HUD/TopLeft/Stats/TimeVal
@@ -15,6 +16,8 @@ extends Node3D
 @onready var best_label: Label = $HUD/TopLeft/Stats/BestVal
 @onready var hits_label: Label = $HUD/TopLeft/Stats/HitsVal
 @onready var combo_label: Label = $HUD/ComboPopup
+@onready var wanted_stars: WantedStars = $HUD/Wanted/Row/Stars
+@onready var alert_label: Label = $HUD/WantedAlert
 @onready var speed_label: Label = $HUD/BottomLeft/VBox/SpeedRow/SpeedNum
 @onready var badge_label: Label = $HUD/BottomLeft/VBox/Badge
 @onready var dist_label: Label = $HUD/BottomRight/VBox/ThreatHead/DistVal
@@ -40,7 +43,9 @@ var cam_shake: float = 0.0
 var orbit_time: float = 0.0
 var combo_popup_timer: float = 0.0
 var hitstop_timer: float = 0.0
+var alert_timer: float = 0.0
 
+const BARRICADE_POINTS: int = 200
 const SAVE_PATH: String = "user://save.cfg"
 const CAM_CLEARANCE: float = 0.6 # Gap kept between the camera and walls
 var cam_obstacles: Array[AABB] = []
@@ -74,7 +79,10 @@ func _ready() -> void:
 
 	ped_manager.setup_city(city_builder)
 	ped_manager.player_car = player
-	ped_manager.cop_car = cop
+	police.setup(player, cop, chase_cam, colliders)
+	police.level_changed.connect(_on_wanted_level_changed)
+	police.barricade_smashed.connect(_on_barricade_smashed)
+	ped_manager.cop_cars = police.units
 	ped_manager.pedestrian_struck.connect(_on_pedestrian_struck)
 
 	sound_btn.pressed.connect(_toggle_sound)
@@ -124,6 +132,10 @@ func _switch_camera() -> void:
 func _reset_entities() -> void:
 	player.reset_pose(Vector3(12.0, 0.0, -30.0), PI * 0.5)
 	cop.reset_pose(Vector3(-12.0, 0.0, -30.0), PI * 0.5)
+	police.reset()
+	wanted_stars.set_level(1, false)
+	alert_label.visible = false
+	alert_timer = 0.0
 	ped_manager.respawn_all()
 	elapsed = 0.0
 	score = 0.0
@@ -183,7 +195,29 @@ func _on_pedestrian_struck(points: int, combo: int, is_shatter: bool, by_player:
 	else:
 		crunch_env = maxf(crunch_env, 0.35)
 
+func _on_wanted_level_changed(level: int) -> void:
+	wanted_stars.set_level(level, true)
+	var news: String = "MORE UNITS INBOUND"
+	if PoliceManager.ROADBLOCKS[level - 1] > PoliceManager.ROADBLOCKS[level - 2]:
+		news = "ROADBLOCKS AHEAD" if PoliceManager.ROADBLOCKS[level - 2] == 0 else "MORE ROADBLOCKS"
+	alert_label.text = "WANTED LEVEL %d  -  %s" % [level, news]
+	alert_label.visible = true
+	alert_timer = 2.8
+
+func _on_barricade_smashed() -> void:
+	score += float(BARRICADE_POINTS)
+	combo_label.text = "SMASHED THROUGH!  +%d" % BARRICADE_POINTS
+	combo_label.visible = true
+	combo_popup_timer = 1.45
+	cam_shake = minf(1.0, cam_shake + 0.5)
+	crunch_env = 1.0
+
 func _process(delta: float) -> void:
+	if alert_timer > 0.0:
+		alert_timer -= delta
+		if alert_timer <= 0.0:
+			alert_label.visible = false
+
 	if hitstop_timer > 0.0:
 		# Use unscaled frame step so hitstop finishes crisply
 		hitstop_timer -= delta / maxf(Engine.time_scale, 0.05)
@@ -196,8 +230,7 @@ func _process(delta: float) -> void:
 			combo_label.visible = false
 
 func _physics_process(delta: float) -> void:
-	var dist: float = Vector2(player.global_position.x - cop.global_position.x, player.global_position.z - cop.global_position.z).length()
-
+	var dist: float
 	if game_state == "playing":
 		elapsed += delta
 		var accel: float = Input.get_action_strength("move_forward") - Input.get_action_strength("move_back")
@@ -205,43 +238,27 @@ func _physics_process(delta: float) -> void:
 		var drift: bool = Input.is_action_pressed("handbrake")
 
 		player.step_drive(delta, accel, steer, drift)
-		dist = cop.step_ai(delta)
-		dist = _handle_pursuit(delta, dist)
+		dist = police.step(delta, score)
+		_handle_pursuit(delta, dist)
 		_update_hud(dist)
 	else:
-		cop.update_lightbar(delta, dist)
+		dist = police.idle(delta)
 
 	_update_camera(delta)
 	_fill_audio_buffer(dist)
 
-func _handle_pursuit(delta: float, dist: float) -> float:
-	var diff: Vector3 = player.global_position - cop.global_position
-	var flat_dist: float = Vector2(diff.x, diff.z).length()
-	var min_sep: float = 3.25
-	var bumped: bool = false
-
-	if flat_dist < min_sep and flat_dist > 0.001:
-		var nx: float = diff.x / flat_dist
-		var nz: float = diff.z / flat_dist
-		var overlap: float = min_sep - flat_dist
-		player.global_position.x += nx * overlap * 0.5
-		player.global_position.z += nz * overlap * 0.5
-		cop.global_position.x -= nx * overlap * 0.5
-		cop.global_position.z -= nz * overlap * 0.5
-		player.velocity.x += nx * 4.5
-		player.velocity.z += nz * 4.5
-		cop.velocity.x -= nx * 3.0
-		cop.velocity.z -= nz * 3.0
+func _handle_pursuit(delta: float, flat_dist: float) -> void:
+	if police.bumped:
 		cam_shake = minf(1.0, cam_shake + 0.55)
-		bumped = true
 
 	if player.last_hit_strength > 6.0:
 		cam_shake = minf(0.8, cam_shake + 0.25)
 
-	if bumped:
+	if police.bumped:
 		bust_meter += 22.0
 	elif flat_dist < 8.5:
-		bust_meter += (1.0 - flat_dist / 8.5) * 34.0 * delta
+		# Each extra unit boxing you in adds a little.
+		bust_meter += (1.0 - flat_dist / 8.5) * 34.0 * (1.0 + 0.2 * (police.close_units - 1)) * delta
 	elif flat_dist > 11.0:
 		bust_meter = maxf(0.0, bust_meter - 14.0 * delta)
 
@@ -257,8 +274,6 @@ func _handle_pursuit(delta: float, dist: float) -> float:
 		bust_meter = 100.0
 		_trigger_game_over()
 
-	return flat_dist
-
 func _trigger_game_over() -> void:
 	game_state = "gameover"
 	Engine.time_scale = 1.0
@@ -267,7 +282,7 @@ func _trigger_game_over() -> void:
 	best_label.text = str(best_score)
 	var mins: int = int(elapsed) / 60
 	var secs: int = int(elapsed) % 60
-	go_summary.text = "Survived %02d:%02d  |  Score %d  |  Hits %d  |  Top %d MPH" % [mins, secs, final_score, ped_manager.get_total_hits(), top_mph]
+	go_summary.text = "Survived %02d:%02d  |  Score %d  |  Hits %d  |  Top %d MPH  |  Wanted %d" % [mins, secs, final_score, ped_manager.get_total_hits(), top_mph, police.level]
 	gameover_panel.visible = true
 
 func _update_hud(dist: float) -> void:
