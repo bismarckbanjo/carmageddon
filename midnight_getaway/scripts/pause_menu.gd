@@ -11,7 +11,7 @@ signal volume_saved(value: float) ## Sent once when the menu closes.
 
 const KEYS: Array = [
 	["Walk / drive", "WASD / Arrows"], ["Get in / out", "E"], ["Run / nitro", "Shift"], ["Drift", "Space"],
-	["Camera", "C"], ["Sound", "M"], ["Restart", "R"], ["Pause", "Esc / P"],
+	["Camera", "C"], ["Sound", "M"], ["Restart", "Hold R"], ["Pause", "Esc / P"],
 ]
 const PAD: Array = [
 	["Walk / steer", "Left stick / D-pad"], ["Get in / out", "B / Circle"], ["Run", "RB / R1"], ["Gas", "Right trigger"], ["Brake", "Left trigger"], ["Drift", "A / Cross"],
@@ -138,8 +138,6 @@ func _input(event: InputEvent) -> void:
 		return
 	elif event.is_action_pressed("ui_cancel"):
 		close()
-	elif event.is_action_pressed("restart"):
-		_restart()
 	elif event.is_action_pressed("toggle_sound"):
 		sound_toggled.emit()
 	else:

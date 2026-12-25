@@ -17,7 +17,7 @@ A ready-to-open **Godot 4.x** 3D getaway chase project featuring your rigged con
 | Nitro boost (hold while accelerating) | Shift | X / Square or RB / R1 |
 | Switch camera (`CHASE` / `CLOSE` / `LOW`) | C | Y / Triangle |
 | Pause | Esc or P | Start / Options |
-| Restart | R | In the pause menu |
+| Restart | Hold R | In the pause menu |
 | Sound on / off | M | In the pause menu |
 
 The pause menu (`scripts/pause_menu.gd`) also has a volume slider and quit. The game pauses by itself if its window loses focus or the controller disconnects. Triggers and stick are analog, and the controller rumbles on crashes.

@@ -35,7 +35,7 @@ var _debris_container: Node3D
 var _fx_container: Node3D
 var _combo: int = 0
 var _combo_timer: float = 0.0
-var _total_hits: int = 0
+var _total_hits: int = 0 ## By the player only.
 var _respawn_timer: float = 0.0
 
 var nav: PedNav = null
@@ -167,7 +167,7 @@ func _physics_process(delta: float) -> void:
 				if hit:
 					break
 				var dc: float = Vector2(ped.global_position.x - cop.global_position.x, ped.global_position.z - cop.global_position.z).length()
-				if dc < HIT_RADIUS:
+				if dc < HIT_RADIUS and cop.velocity.length() > HARMLESS_SPEED:
 					hit = ped.hit_by_car(cop.global_position, cop.velocity, false)
 		i -= 1
 
@@ -221,8 +221,8 @@ func register_debris_parts(bodies: Array[RigidBody3D]) -> void:
 			(old["node"] as Node).queue_free()
 
 func on_pedestrian_hit(pos: Vector3, is_shatter: bool, by_player: bool, _impact_speed: float) -> void:
-	_total_hits += 1
 	if by_player:
+		_total_hits += 1
 		_combo = _combo + 1 if _combo_timer > 0.0 else 1
 		_combo_timer = COMBO_WINDOW
 	var mult: int = maxi(1, _combo) if by_player else 1

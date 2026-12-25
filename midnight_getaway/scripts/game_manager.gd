@@ -198,6 +198,12 @@ func _ready() -> void:
 	pause_menu.volume_changed.connect(_set_volume)
 	pause_menu.volume_saved.connect(_save_volume)
 	pause_btn.pressed.connect(pause_menu.open)
+	var hold_restart := HoldRestart.new()
+	$HUD.add_child(hold_restart)
+	hold_restart.must_hold = func() -> bool: return game_state == "playing"
+	hold_restart.wanted.connect(func() -> void:
+		pause_menu.close()
+		_start_game())
 	keyboard_help = start_help.text
 	Input.joy_connection_changed.connect(func(_device: int, _connected: bool) -> void: _show_help())
 	_show_help()
@@ -211,9 +217,7 @@ func _input(event: InputEvent) -> void:
 		using_pad = true
 	elif event is InputEventKey:
 		using_pad = false
-	if event.is_action_pressed("restart"):
-		_start_game()
-	elif event.is_action_pressed("toggle_sound"):
+	if event.is_action_pressed("toggle_sound"):
 		_toggle_sound()
 	elif event.is_action_pressed("switch_camera"):
 		_switch_camera()
@@ -506,6 +510,10 @@ func _end_run(title: String, color: Color, extra: String) -> void:
 	Engine.time_scale = 1.0
 	hitstop_timer = 0.0
 	nitro.stop()
+	# Everything freezes here, so nobody should be hit by a car that is no longer moving.
+	player.velocity = Vector3.ZERO
+	for unit in police.units:
+		unit.velocity = Vector3.ZERO
 	go_title.text = title
 	go_title.add_theme_color_override("font_color", color)
 	var final_score: int = int(floor(score))
