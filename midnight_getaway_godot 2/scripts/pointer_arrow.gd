@@ -1,7 +1,7 @@
 extends Control
-class_name GetawayArrow
+class_name PointerArrow
 
-## Arrow at the top of the screen pointing to the getaway, relative to the camera.
+## HUD arrow pointing at something in the world, relative to the camera.
 
 var angle: float = 0.0
 var color: Color = GetawayPoint.CLEAR_COLOR

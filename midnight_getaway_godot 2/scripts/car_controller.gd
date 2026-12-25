@@ -24,6 +24,8 @@ var chassis_pitch: float = 0.0
 var chassis_roll: float = 0.0
 var wheel_rot: float = 0.0
 var is_drifting: bool = false
+var wear: float = 0.0 ## 0 = healthy, 1 = barely running. Set by CarDamage.
+var _wander_time: float = 0.0
 var last_hit_strength: float = 0.0
 
 var colliders: Array[AABB] = []
@@ -145,6 +147,10 @@ func reset_pose(pos: Vector3, new_yaw: float) -> void:
 
 func step_drive(delta: float, accel_input: float, steer_input: float, handbrake: bool, speed_limit_override: float = -1.0) -> void:
 	last_hit_strength = 0.0
+	if wear > 0.0:
+		# Bent steering drifts from side to side.
+		_wander_time += delta
+		steer_input = clampf(steer_input + sin(_wander_time * 1.3) * 0.16 * wear, -1.0, 1.0)
 	is_drifting = handbrake and absf(forward_speed) > 6.0
 
 	var target_steer: float = steer_input * (0.52 if is_drifting else 0.44)
@@ -158,7 +164,7 @@ func step_drive(delta: float, accel_input: float, steer_input: float, handbrake:
 
 	var force: float = 0.0
 	if accel_input > 0.0:
-		force = engine_accel
+		force = engine_accel * (1.0 - 0.35 * wear)
 	elif accel_input < 0.0:
 		force = -brake_decel if fwd_spd > 1.0 else -15.0
 
@@ -169,10 +175,10 @@ func step_drive(delta: float, accel_input: float, steer_input: float, handbrake:
 	var drag: float = 1.45 if absf(accel_input) < 0.01 else 0.72
 	fwd_spd *= exp(-drag * delta)
 
-	var cap: float = speed_limit_override if speed_limit_override > 0.0 else max_speed
+	var cap: float = speed_limit_override if speed_limit_override > 0.0 else max_speed * (1.0 - 0.2 * wear)
 	fwd_spd = clampf(fwd_spd, -reverse_speed, cap)
 
-	var grip: float = 1.85 if is_drifting else 7.8
+	var grip: float = 1.85 if is_drifting else 7.8 - 2.6 * wear
 	lat_spd *= exp(-grip * delta)
 
 	var turn_dir: float = 1.0 if fwd_spd >= -0.4 else -1.0
@@ -209,21 +215,21 @@ func _resolve_collisions() -> void:
 	var lim: float = arena_half - collision_radius
 	if global_position.x > lim:
 		global_position.x = lim
+		last_hit_strength = maxf(last_hit_strength, absf(velocity.x))
 		velocity.x = -velocity.x * 0.35
-		last_hit_strength = maxf(last_hit_strength, absf(forward_speed))
 	elif global_position.x < -lim:
 		global_position.x = -lim
+		last_hit_strength = maxf(last_hit_strength, absf(velocity.x))
 		velocity.x = -velocity.x * 0.35
-		last_hit_strength = maxf(last_hit_strength, absf(forward_speed))
 
 	if global_position.z > lim:
 		global_position.z = lim
+		last_hit_strength = maxf(last_hit_strength, absf(velocity.z))
 		velocity.z = -velocity.z * 0.35
-		last_hit_strength = maxf(last_hit_strength, absf(forward_speed))
 	elif global_position.z < -lim:
 		global_position.z = -lim
+		last_hit_strength = maxf(last_hit_strength, absf(velocity.z))
 		velocity.z = -velocity.z * 0.35
-		last_hit_strength = maxf(last_hit_strength, absf(forward_speed))
 
 	for box in colliders:
 		var min_x: float = box.position.x
