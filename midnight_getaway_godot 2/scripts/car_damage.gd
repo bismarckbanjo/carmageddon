@@ -25,7 +25,7 @@ var _wall_timer: float = 0.0
 
 func setup(car: CarController) -> void:
 	_car = car
-	var texture: GradientTexture2D = _soft_dot()
+	var texture: GradientTexture2D = soft_dot()
 	_smoke_mat = _puff_material(texture)
 	_smoke = _make_puffs(_smoke_mat, 80, 1.3, 1.3, 2.4)
 	var fire_mat: StandardMaterial3D = _puff_material(texture)
@@ -126,7 +126,7 @@ func _puff_material(texture: Texture2D) -> StandardMaterial3D:
 	return mat
 
 
-func _soft_dot() -> GradientTexture2D:
+static func soft_dot() -> GradientTexture2D:
 	var gradient := Gradient.new()
 	gradient.set_color(0, Color.WHITE)
 	gradient.set_color(1, Color(1, 1, 1, 0))

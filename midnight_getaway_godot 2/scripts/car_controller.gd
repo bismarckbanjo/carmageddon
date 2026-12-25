@@ -16,6 +16,10 @@ class_name CarController
 @export var is_player: bool = true
 @export var full_lights: bool = true ## Off for extra patrol cars: the renderer caps lights per scene.
 
+const BOOST_ACCEL: float = 26.0
+const BOOST_SPEED: float = 12.0 ## Added to top speed.
+const OVERSPEED_DECEL: float = 12.0 ## How fast extra speed bleeds off after a boost.
+
 var velocity: Vector3 = Vector3.ZERO
 var yaw: float = 0.0
 var forward_speed: float = 0.0
@@ -25,6 +29,7 @@ var chassis_roll: float = 0.0
 var wheel_rot: float = 0.0
 var is_drifting: bool = false
 var wear: float = 0.0 ## 0 = healthy, 1 = barely running. Set by CarDamage.
+var boosting: bool = false ## Set by Nitro.
 var _wander_time: float = 0.0
 var last_hit_strength: float = 0.0
 
@@ -165,9 +170,12 @@ func step_drive(delta: float, accel_input: float, steer_input: float, handbrake:
 	var force: float = 0.0
 	if accel_input > 0.0:
 		force = engine_accel * (1.0 - 0.35 * wear)
+		if boosting:
+			force += BOOST_ACCEL
 	elif accel_input < 0.0:
 		force = -brake_decel if fwd_spd > 1.0 else -15.0
 
+	var previous_spd: float = fwd_spd
 	fwd_spd += force * delta
 	if is_drifting:
 		fwd_spd *= pow(0.58, delta)
@@ -175,7 +183,10 @@ func step_drive(delta: float, accel_input: float, steer_input: float, handbrake:
 	var drag: float = 1.45 if absf(accel_input) < 0.01 else 0.72
 	fwd_spd *= exp(-drag * delta)
 
-	var cap: float = speed_limit_override if speed_limit_override > 0.0 else max_speed * (1.0 - 0.2 * wear)
+	var cap: float = speed_limit_override
+	if cap <= 0.0:
+		cap = max_speed * (1.0 - 0.2 * wear) + (BOOST_SPEED if boosting else 0.0)
+		cap = maxf(cap, previous_spd - OVERSPEED_DECEL * delta)
 	fwd_spd = clampf(fwd_spd, -reverse_speed, cap)
 
 	var grip: float = 1.85 if is_drifting else 7.8 - 2.6 * wear

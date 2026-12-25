@@ -24,7 +24,8 @@ extends Node3D
 @onready var getaway_arrow: PointerArrow = $HUD/Getaway/Arrow
 @onready var getaway_label: Label = $HUD/Getaway/Label
 @onready var speed_label: Label = $HUD/BottomLeft/VBox/SpeedRow/SpeedNum
-@onready var health_bar: ProgressBar = $HUD/BottomLeft/VBox/CarBar
+@onready var health_bar: ProgressBar = $HUD/BottomLeft/VBox/CarRow/Bar
+@onready var nitro_bar: ProgressBar = $HUD/BottomLeft/VBox/NitroRow/Bar
 @onready var repair_row: Control = $HUD/BottomLeft/VBox/Repair
 @onready var repair_arrow: PointerArrow = $HUD/BottomLeft/VBox/Repair/Arrow
 @onready var repair_label: Label = $HUD/BottomLeft/VBox/Repair/Label
@@ -57,6 +58,9 @@ var hitstop_timer: float = 0.0
 var alert_timer: float = 0.0
 var getaway_delay: float = 0.0
 var damage: CarDamage
+var nitro: Nitro
+var nitro_fill := StyleBoxFlat.new()
+var base_fov: float = 58.0
 var health_fill := StyleBoxFlat.new()
 
 const BARRICADE_POINTS: int = 200
@@ -104,6 +108,12 @@ func _ready() -> void:
 	damage.setup(player)
 	health_fill.set_corner_radius_all(3)
 	health_bar.add_theme_stylebox_override("fill", health_fill)
+	nitro = Nitro.new()
+	player.add_child(nitro)
+	nitro.setup(player)
+	nitro_fill.set_corner_radius_all(3)
+	nitro_bar.add_theme_stylebox_override("fill", nitro_fill)
+	base_fov = chase_cam.fov
 	repairs.setup(colliders)
 	police.setup(player, cop, chase_cam, colliders)
 	police.level_changed.connect(_on_wanted_level_changed)
@@ -161,6 +171,8 @@ func _reset_entities() -> void:
 	player.reset_pose(Vector3(12.0, 0.0, -30.0), PI * 0.5)
 	cop.reset_pose(Vector3(-12.0, 0.0, -30.0), PI * 0.5)
 	damage.reset()
+	nitro.reset()
+	chase_cam.fov = base_fov
 	repairs.reset(player.global_position)
 	police.reset()
 	wanted_stars.set_level(1, false)
@@ -214,6 +226,7 @@ func _on_pedestrian_struck(points: int, combo: int, is_shatter: bool, by_player:
 		return
 	if by_player:
 		score += float(points)
+		nitro.earn_hit(combo)
 		var tag: String = "SHATTER!" if is_shatter else "SPLAT!"
 		combo_label.text = "COMBO x%d  %s  +%d" % [maxi(1, combo), tag, points] if combo >= 2 else "%s  +%d" % [tag, points]
 		combo_label.visible = true
@@ -266,6 +279,7 @@ func _escape() -> void:
 
 func _on_barricade_smashed() -> void:
 	damage.hurt(CarDamage.BARRICADE_DAMAGE)
+	nitro.earn(Nitro.BARRICADE)
 	score += float(BARRICADE_POINTS)
 	combo_label.text = "SMASHED THROUGH!  +%d" % BARRICADE_POINTS
 	combo_label.visible = true
@@ -298,6 +312,7 @@ func _physics_process(delta: float) -> void:
 		var steer: float = Input.get_action_strength("steer_left") - Input.get_action_strength("steer_right")
 		var drift: bool = Input.is_action_pressed("handbrake")
 
+		nitro.step(delta, Input.is_action_pressed("nitro"), accel > 0.0, steer)
 		player.step_drive(delta, accel, steer, drift)
 		dist = police.step(delta, score)
 		_handle_pursuit(delta, dist)
@@ -331,6 +346,7 @@ func _handle_pursuit(delta: float, flat_dist: float) -> void:
 		near_miss_cooldown -= delta
 	if flat_dist < 6.5 and absf(player.forward_speed) > 18.0 and near_miss_cooldown <= 0.0:
 		score += 120.0
+		nitro.earn(Nitro.NEAR_MISS)
 		near_miss_cooldown = 3.0
 
 	# Driving pays far less while nobody is chasing.
@@ -362,6 +378,7 @@ func _end_run(title: String, color: Color, extra: String) -> void:
 	game_state = "gameover"
 	Engine.time_scale = 1.0
 	hitstop_timer = 0.0
+	nitro.stop()
 	go_title.text = title
 	go_title.add_theme_color_override("font_color", color)
 	var final_score: int = int(floor(score))
@@ -389,7 +406,10 @@ func _update_hud(dist: float) -> void:
 	if mph > top_mph:
 		top_mph = mph
 
-	if player.is_drifting and absf(player.forward_speed) > 8.0:
+	if player.boosting:
+		badge_label.text = "NITRO"
+		badge_label.visible = true
+	elif player.is_drifting and absf(player.forward_speed) > 8.0:
 		badge_label.text = "DRIFT"
 		badge_label.visible = true
 	elif dist < 13.0 and game_state == "playing":
@@ -405,6 +425,8 @@ func _update_hud(dist: float) -> void:
 	bust_pct.text = "%d%%" % roundi(bust_meter)
 
 func _update_health_hud() -> void:
+	nitro_bar.value = nitro.amount
+	nitro_fill.bg_color = Color(0.75, 0.92, 1.0) if nitro.burning else Color(0.25, 0.6, 1.0)
 	health_bar.value = damage.health
 	var ratio: float = damage.health / CarDamage.MAX_HEALTH
 	health_fill.bg_color = Color(0.95, 0.25, 0.2).lerp(Color(0.3, 0.85, 0.45), clampf((ratio - 0.2) / 0.6, 0.0, 1.0))
@@ -462,6 +484,9 @@ func _update_camera(delta: float) -> void:
 
 	_place_camera(player.global_position + Vector3(0.0, 1.6, 0.0), wanted, delta)
 
+	var target_fov: float = base_fov + (12.0 if player.boosting else 0.0)
+	chase_cam.fov = lerpf(chase_cam.fov, target_fov, minf(1.0, delta * 5.0))
+
 	var look_tgt: Vector3 = player.global_position + fwd * float(mode["look"]) + Vector3(0.0, 1.1, 0.0)
 	chase_cam.look_at(look_tgt, Vector3.UP)
 
@@ -517,5 +542,7 @@ func _fill_audio_buffer(cop_dist: float) -> void:
 			crunch_sample = (randf() * 2.0 - 1.0) * crunch_env * 0.22
 			crunch_env *= 0.9985
 
-		var out: float = clampf(eng_sample + siren_sample + crunch_sample, -0.65, 0.65)
+		var nitro_sample: float = (randf() * 2.0 - 1.0) * 0.07 if player.boosting else 0.0
+
+		var out: float = clampf(eng_sample + siren_sample + crunch_sample + nitro_sample, -0.65, 0.65)
 		audio_playback.push_frame(Vector2(out, out))

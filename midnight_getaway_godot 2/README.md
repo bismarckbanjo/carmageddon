@@ -10,6 +10,7 @@ A ready-to-open **Godot 4.x** 3D getaway chase project featuring your rigged con
 ## Controls
 - **WASD / Arrow Keys:** Drive & steer
 - **Space:** Handbrake drift
+- **Shift:** Nitro boost (hold while accelerating)
 - **C:** Switch camera (`CHASE` / `CLOSE` / `LOW`)
 - **R:** Restart chase
 - **M** (or **SOUND OFF** button): Toggle optional synthesized engine, siren & impact crunch audio (**off by default**)
@@ -64,6 +65,15 @@ The 8 models have already had their surface cracks closed (see Model Repair belo
 - Hard crashes, police rams and smashing barricades wear down the car's health (`scripts/car_damage.gd`). At zero the run ends as WRECKED.
 - Below 60 health the hood smokes, the car loses power, top speed and grip, and the steering wanders. Below 25 it also catches fire.
 - Two blue repair crosses are out on the roads at a time (`scripts/repair_pickups.gd`). Each restores 35 health, and a new one appears elsewhere 14 seconds later. An arrow by the speedometer points to the nearest when the car is below 60 health.
+
+### Nitro
+
+`scripts/nitro.gd` holds the meter and its tuning values. A full tank lasts about three seconds and raises top speed by a third. Runs start with 35 of 100. It refills from:
+
+- drifting around corners (14 per second)
+- near misses with the police (20)
+- hitting pedestrians (6, rising to 18 with a combo)
+- smashing barricades (15)
 
 ### Sidewalks, camera and saving
 
