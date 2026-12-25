@@ -17,6 +17,9 @@ var search_point: Vector3 = Vector3.INF ## Where to look when the player is out 
 var responding: bool = false ## Racing to a tip-off rather than searching slowly.
 var flank: float = 0.0 ## Sideways aim offset (m), so several units spread out.
 
+const DENT_HIT: float = 7.0
+var dents := Dents.new()
+
 var red_light: OmniLight3D
 var blue_light: OmniLight3D
 var red_mat: StandardMaterial3D
@@ -30,6 +33,16 @@ func _ready() -> void:
 	is_player = false
 	super._ready()
 	_setup_lightbar()
+	var body: MeshInstance3D = chassis_node.find_child("Mesh", true, false)
+	dents.add_mesh(body, chassis_node.global_transform.affine_inverse() * body.global_transform)
+
+func reset_pose(pos: Vector3, new_yaw: float) -> void:
+	super.reset_pose(pos, new_yaw)
+	dents.ease_out(0.0)
+
+## Dents the bodywork. `from` points out of the car towards whatever it hit.
+func dent(speed: float, from: Vector3) -> void:
+	dents.crash(from.rotated(Vector3.UP, -yaw), Vector2(0.95, 2.55), speed)
 
 func _setup_lightbar() -> void:
 	var parent_node: Node3D = chassis_node if chassis_node != null else self
@@ -175,6 +188,8 @@ func step_ai(delta: float) -> float:
 		braking = forward_speed > maxf(corner_cap, BRAKE_SKID_SPEED) + 1.0
 		max_cop_spd = minf(max_cop_spd, maxf(forward_speed - CORNER_BRAKING * delta, corner_cap))
 	step_drive(delta, accel_cmd, steer_cmd, false, max_cop_spd)
+	if last_hit_strength > DENT_HIT:
+		dent(last_hit_strength, last_hit_from)
 	if braking:
 		skid = BRAKE_SKID
 	update_lightbar(delta, 30.0 if searching else dist)

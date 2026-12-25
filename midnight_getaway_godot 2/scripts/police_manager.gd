@@ -39,6 +39,7 @@ var level: int = 1
 var units: Array[PatrolAI] = [] ## Cars in the chase. Shared by reference; never reassign.
 var bumped: bool = false ## A unit rammed the player this tick.
 var bump_speed: float = 0.0 ## Closing speed of that ram.
+var bump_from: Vector3 = Vector3.ZERO ## From the player towards the unit that did it.
 var close_units: int = 0 ## Units near enough to raise the bust meter.
 
 var in_contact: bool = true ## Some unit can see the player, or just did.
@@ -439,6 +440,8 @@ func _separate_cars(delta: float) -> void:
 		var closing: float = (unit.velocity - _player.velocity).dot((_player.global_position - unit.global_position).normalized())
 		if _push_apart(_player, unit, 4.5, 3.0) and _bump_timer <= 0.0:
 			bump_speed = maxf(0.0, closing)
+			bump_from = _player.global_position.direction_to(unit.global_position)
+			unit.dent(bump_speed + 4.0, -bump_from)
 			_bump_timer = BUMP_COOLDOWN
 			bumped = true
 		if _flat_dist(unit.global_position, _player.global_position) < 8.5:

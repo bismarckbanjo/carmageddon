@@ -41,6 +41,7 @@ var wear: float = 0.0 ## 0 = healthy, 1 = barely running. Set by CarDamage.
 var boosting: bool = false ## Set by Nitro.
 var _wander_time: float = 0.0
 var last_hit_strength: float = 0.0
+var last_hit_from: Vector3 = Vector3.ZERO ## From the car towards what it hit hardest this tick.
 
 var colliders: Array[AABB] = []
 var chassis_node: Node3D
@@ -50,6 +51,8 @@ var wheel_nodes: Array[Node3D] = []
 var brake_light_l: OmniLight3D
 var brake_light_r: OmniLight3D
 var tail_materials: Array[StandardMaterial3D] = []
+var tail_surfaces: Array[Dictionary] = [] ## { node, surface, material } for each of those.
+var headlights: Array[SpotLight3D] = []
 var model_root: Node3D
 
 func _ready() -> void:
@@ -100,6 +103,7 @@ func _collect_tail_materials(node: Node) -> void:
 						dup.emission_energy_multiplier = 1.2
 						mi.set_surface_override_material(s, dup)
 						tail_materials.append(dup)
+						tail_surfaces.append({"node": mi, "surface": s, "material": dup})
 	for child in node.get_children():
 		_collect_tail_materials(child)
 
@@ -118,6 +122,7 @@ func _attach_lights() -> void:
 		spot.spot_angle_attenuation = 1.35
 		spot.shadow_enabled = false
 		parent_node.add_child(spot)
+		headlights.append(spot)
 	if not full_lights:
 		return
 
@@ -259,24 +264,30 @@ func rear_wheels() -> Array[Node3D]:
 func settle() -> void:
 	_resolve_collisions()
 
+## Records a collision, keeping the hardest one of the tick.
+func note_hit(strength: float, from: Vector3) -> void:
+	if strength > last_hit_strength:
+		last_hit_strength = strength
+		last_hit_from = from
+
 func _resolve_collisions() -> void:
 	var lim: float = arena_half - collision_radius
 	if global_position.x > lim:
 		global_position.x = lim
-		last_hit_strength = maxf(last_hit_strength, absf(velocity.x))
+		note_hit(absf(velocity.x), Vector3(1.0, 0.0, 0.0))
 		velocity.x = -velocity.x * 0.35
 	elif global_position.x < -lim:
 		global_position.x = -lim
-		last_hit_strength = maxf(last_hit_strength, absf(velocity.x))
+		note_hit(absf(velocity.x), Vector3(-1.0, 0.0, 0.0))
 		velocity.x = -velocity.x * 0.35
 
 	if global_position.z > lim:
 		global_position.z = lim
-		last_hit_strength = maxf(last_hit_strength, absf(velocity.z))
+		note_hit(absf(velocity.z), Vector3(0.0, 0.0, 1.0))
 		velocity.z = -velocity.z * 0.35
 	elif global_position.z < -lim:
 		global_position.z = -lim
-		last_hit_strength = maxf(last_hit_strength, absf(velocity.z))
+		note_hit(absf(velocity.z), Vector3(0.0, 0.0, -1.0))
 		velocity.z = -velocity.z * 0.35
 
 	for box in colliders:
@@ -312,7 +323,7 @@ func _resolve_collisions() -> void:
 			if vn < 0.0:
 				velocity.x = (velocity.x - 1.38 * vn * nx) * 0.86
 				velocity.z = (velocity.z - 1.38 * vn * nz) * 0.86
-				last_hit_strength = maxf(last_hit_strength, absf(vn))
+				note_hit(absf(vn), Vector3(-nx, 0.0, -nz))
 
 func _apply_rig_visuals(braking: bool) -> void:
 	if chassis_node != null:

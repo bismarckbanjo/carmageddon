@@ -71,6 +71,12 @@ The 8 models have already had their surface cracks closed (see Model Repair belo
 - Below 60 health the hood smokes, the car loses power, top speed and grip, and the steering wanders. Below 25 it also catches fire.
 - Two blue repair crosses are out on the roads at a time (`scripts/repair_pickups.gd`). Each restores 35 health, and a new one appears elsewhere 14 seconds later. An arrow by the speedometer points to the nearest when the car is below 60 health.
 
+### Visible damage
+- Crashes dent the bodywork and scrape the paint where the car was hit (`scripts/dents.gd`, `assets/shaders/car_body.gdshader`). Police and traffic cars dent too.
+- On your car (`scripts/body_damage.gd`), hard hits break the nearest headlight or taillight, which stops shining. Bumpers hang and spark along the road before they fall off, and mirrors and hubcaps fly off.
+- The windshield cracks below 75 health and shatters at 30. The hood scorches when the engine is close to catching fire.
+- A repair undoes part of all this, and full health makes the car look like new. It is only for show: handling still depends on health alone, though broken headlights leave the road darker.
+
 ### Nitro
 
 `scripts/nitro.gd` holds the meter and its tuning values. A full tank lasts about three seconds and raises top speed by a third. Runs start with 35 of 100. It refills from:
