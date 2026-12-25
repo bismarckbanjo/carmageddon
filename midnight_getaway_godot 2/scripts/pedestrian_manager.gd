@@ -25,7 +25,7 @@ const COMBO_WINDOW: float = 3.2
 const ARENA_HALF: float = 126.0
 const HIT_RADIUS: float = 2.15
 
-var _scenes: Array[PackedScene] = []
+var _rigs: Array[PedRig] = [] # One shared skinned mesh + skeleton layout per model
 var _peds: Array[Pedestrian] = []
 var _debris_entries: Array[Dictionary] = [] # { node: RigidBody3D, age: float }
 var _decals: Array[Node3D] = []
@@ -49,7 +49,7 @@ func _ready() -> void:
 	add_child(_fx_container)
 
 	_ensure_ground_collider()
-	_load_ped_scenes()
+	_load_ped_rigs()
 	respawn_all()
 
 func _ensure_ground_collider() -> void:
@@ -63,11 +63,12 @@ func _ensure_ground_collider() -> void:
 	body.add_child(shape)
 	add_child(body)
 
-func _load_ped_scenes() -> void:
+func _load_ped_rigs() -> void:
 	for p in PED_PATHS:
 		var ps := load(p) as PackedScene
-		if ps != null:
-			_scenes.append(ps)
+		var rig: PedRig = PedRig.build(ps) if ps != null else null
+		if rig != null:
+			_rigs.append(rig)
 		else:
 			push_warning("PedestrianManager: Could not load %s" % p)
 
@@ -88,7 +89,7 @@ func respawn_all() -> void:
 	_combo_timer = 0.0
 	_total_hits = 0
 
-	if _scenes.is_empty():
+	if _rigs.is_empty():
 		return
 	for _i in range(TARGET_PED_COUNT):
 		_spawn_one(false)
@@ -110,12 +111,12 @@ func _pick_spawn_position(far_from_player: bool) -> Vector3:
 	return Vector3(30.0, 0.0, 38.0)
 
 func _spawn_one(far_from_player: bool) -> void:
-	if _scenes.is_empty():
+	if _rigs.is_empty():
 		return
 	var ped := Pedestrian.new()
-	var ps: PackedScene = _scenes[randi() % _scenes.size()]
+	var rig: PedRig = _rigs[randi() % _rigs.size()]
 	_debris_container.add_child(ped)
-	ped.setup(ps, _pick_spawn_position(far_from_player), self)
+	ped.setup(rig, _pick_spawn_position(far_from_player), self)
 	_peds.append(ped)
 
 func _physics_process(delta: float) -> void:

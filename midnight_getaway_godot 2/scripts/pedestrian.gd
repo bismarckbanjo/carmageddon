@@ -4,37 +4,48 @@ class_name Pedestrian
 ## Destructible arcade pedestrian (Carmageddon-style).
 ## Strolls along sidewalks/crosswalks, flees from approaching cars,
 ## tumbles on light bumps, and shatters into 6 independent RigidBody3D
-## body parts (Part_Head, Part_Torso, Part_Arm_L/R, Part_Leg_L/R) on high-speed impact.
+## body parts (head, torso, arms, legs) on high-speed impact.
+## The skeleton comes from PedRig and all body motion from PedAnimator.
 
 enum State { STROLLING, FLEEING, TUMBLING, SHATTERED }
 
-const PART_NAMES := ["Part_Head", "Part_Torso", "Part_Arm_L", "Part_Arm_R", "Part_Leg_L", "Part_Leg_R"]
 const SHATTER_SPEED_THRESHOLD: float = 13.0
+const FLEE_SPEED: float = 5.4
+const FLEE_START_DIST: float = 14.5
+const FLEE_STOP_DIST: float = 18.0 ## Wider than the start distance so peds don't dither.
+const LOOK_DIST: float = 24.0
 
 var state: State = State.STROLLING
 var walk_dir: Vector3 = Vector3.FORWARD
 var walk_speed: float = 2.1
-var walk_phase: float = 0.0
+var move_speed: float = 0.0
+var turn_rate: float = 0.0
 var turn_timer: float = 0.0
 var tumble_vel: Vector3 = Vector3.ZERO
 var tumble_spin: Vector3 = Vector3.ZERO
 var life_timer: float = 0.0
-var model_root: Node3D = null
+var grounded: bool = false
+var limpness: float = 0.0
+var skeleton: Skeleton3D = null
+var animator: PedAnimator = null
+var _rig: PedRig = null
 var _manager: Node = null
 
-func setup(packed_scene: PackedScene, spawn_pos: Vector3, manager: Node) -> void:
+func setup(rig: PedRig, spawn_pos: Vector3, manager: Node) -> void:
 	_manager = manager
 	global_position = Vector3(spawn_pos.x, 0.0, spawn_pos.z)
-	walk_phase = randf() * TAU
 	walk_speed = randf_range(1.6, 2.6)
+	move_speed = walk_speed
 	var angle: float = randf() * TAU
 	walk_dir = Vector3(sin(angle), 0.0, cos(angle))
 	rotation = Vector3(0.0, angle, 0.0)
 	turn_timer = randf_range(2.5, 6.0)
 
-	if packed_scene != null:
-		model_root = packed_scene.instantiate() as Node3D
-		add_child(model_root)
+	if rig != null:
+		_rig = rig
+		skeleton = rig.create_skeleton()
+		add_child(skeleton)
+		animator = PedAnimator.new(rig, skeleton)
 
 func update_pedestrian(delta: float, car_positions: Array[Vector3], arena_half: float) -> void:
 	match state:
@@ -54,14 +65,14 @@ func _update_ai(delta: float, car_positions: Array[Vector3], arena_half: float) 
 			nearest_dist = d
 			nearest_car = cp
 
-	if nearest_dist < 14.5:
+	var flee_dist: float = FLEE_STOP_DIST if state == State.FLEEING else FLEE_START_DIST
+	var target_speed: float = walk_speed
+	if nearest_dist < flee_dist:
 		state = State.FLEEING
 		var away := Vector3(global_position.x - nearest_car.x, 0.0, global_position.z - nearest_car.z)
 		if away.length_squared() > 0.001:
 			walk_dir = away.normalized()
-		var move_spd: float = 5.4
-		global_position += walk_dir * move_spd * delta
-		walk_phase += delta * 15.0
+		target_speed = FLEE_SPEED
 	else:
 		state = State.STROLLING
 		turn_timer -= delta
@@ -70,8 +81,19 @@ func _update_ai(delta: float, car_positions: Array[Vector3], arena_half: float) 
 			var turn: float = randf_range(-1.2, 1.2)
 			var a: float = atan2(walk_dir.x, walk_dir.z) + turn
 			walk_dir = Vector3(sin(a), 0.0, cos(a))
-		global_position += walk_dir * walk_speed * delta
-		walk_phase += delta * 6.5
+
+	# Turn the body with a smoothed yaw rate, slow down through sharp turns, and always
+	# travel the way the body faces so the feet never skate sideways.
+	var fleeing: bool = state == State.FLEEING
+	var yaw_error: float = angle_difference(rotation.y, atan2(walk_dir.x, walk_dir.z))
+	var max_turn: float = 9.0 if fleeing else 2.6
+	var wanted_turn: float = clampf(yaw_error * (9.0 if fleeing else 3.5), -max_turn, max_turn)
+	turn_rate = lerpf(turn_rate, wanted_turn, 1.0 - exp(-(18.0 if fleeing else 8.0) * delta))
+	rotation.y += turn_rate * delta
+
+	target_speed *= lerpf(0.12, 1.0, smoothstep(-0.2, 0.8, cos(yaw_error)))
+	move_speed = move_toward(move_speed, target_speed, (14.0 if fleeing else 4.0) * delta)
+	global_position += Vector3(sin(rotation.y), 0.0, cos(rotation.y)) * move_speed * delta
 
 	# Keep inside arena perimeter
 	var lim: float = arena_half - 6.0
@@ -82,27 +104,68 @@ func _update_ai(delta: float, car_positions: Array[Vector3], arena_half: float) 
 		global_position.z = clampf(global_position.z, -lim, lim)
 		walk_dir.z = -walk_dir.z
 
-	var target_yaw: float = atan2(walk_dir.x, walk_dir.z)
-	rotation.y = lerp_angle(rotation.y, target_yaw, minf(1.0, delta * 7.0))
+	if animator != null:
+		animator.locomote(delta, move_speed, turn_rate, _look_yaw(nearest_car, nearest_dist))
 
-	# Subtle lively walk bob / frantic panic lean
-	if model_root != null:
-		model_root.position.y = absf(sin(walk_phase)) * (0.14 if state == State.FLEEING else 0.05)
-		model_root.rotation.z = sin(walk_phase * 0.5) * (0.16 if state == State.FLEEING else 0.04)
+## Yaw (relative to the body) needed to watch a nearby car, or 0 to look ahead.
+func _look_yaw(car: Vector3, dist: float) -> float:
+	if dist > LOOK_DIST:
+		return 0.0
+	var yaw: float = angle_difference(rotation.y, atan2(car.x - global_position.x, car.z - global_position.z))
+	# A car directly behind is out of view: fade back to facing forwards.
+	return yaw * (1.0 - smoothstep(2.0, 2.8, absf(yaw)))
 
+## Once tumbling, this node's origin is the pelvis (see _begin_tumble), so the body
+## spins about its middle instead of its feet.
 func _update_tumble(delta: float) -> void:
 	life_timer += delta
 	tumble_vel.y -= 24.0 * delta
 	global_position += tumble_vel * delta
-	rotation += tumble_spin * delta
-	if global_position.y < 0.35:
-		global_position.y = 0.35
-		tumble_vel.y = absf(tumble_vel.y) * 0.42
-		tumble_vel.x *= 0.72
-		tumble_vel.z *= 0.72
-		tumble_spin *= 0.75
+	var spin: float = tumble_spin.length()
+	if spin > 0.001:
+		basis = (Basis(tumble_spin / spin, spin * delta) * basis).orthonormalized()
+
+	# Clearance shrinks as the body goes from upright to lying flat.
+	var upright: float = absf(basis.y.y)
+	var clearance: float = 0.14 + 0.72 * upright
+	if global_position.y < clearance:
+		global_position.y = clearance if tumble_vel.y < -3.0 else lerpf(global_position.y, clearance, 1.0 - exp(-20.0 * delta))
+		if tumble_vel.y < -3.0:
+			tumble_vel.y = -tumble_vel.y * 0.42
+			tumble_vel.x *= 0.72
+			tumble_vel.z *= 0.72
+			tumble_spin *= 0.6
+		else:
+			# Too slow to bounce: slide to a stop while toppling onto front or back.
+			tumble_vel.y = 0.0
+			grounded = true
+	if grounded:
+		var drag: float = exp(-5.0 * delta)
+		tumble_vel.x *= drag
+		tumble_vel.z *= drag
+		tumble_spin *= exp(-9.0 * delta)
+		var flat: Vector3 = Vector3(basis.y.x, 0.0, basis.y.z)
+		if flat.length_squared() < 0.0001:
+			flat = Vector3(basis.z.x, 0.0, basis.z.z)
+		var up: Vector3 = flat.normalized()
+		var front := Vector3.UP if basis.z.y >= 0.0 else Vector3.DOWN
+		var lying := Basis(up.cross(front), up, front)
+		basis = basis.slerp(lying, 1.0 - exp(-6.0 * delta)).orthonormalized()
+
+	if animator != null:
+		limpness = move_toward(limpness, 1.0 if grounded else 0.0, delta * 2.2)
+		animator.tumble(delta, 1.0 - smoothstep(0.0, 1.0, limpness))
 	if life_timer > 4.5:
 		queue_free()
+
+func _begin_tumble() -> void:
+	state = State.TUMBLING
+	if animator == null:
+		return
+	animator.begin_tumble()
+	var pelvis: Vector3 = _rig.joints[PedRig.Bone.HIPS]
+	global_position += basis * pelvis
+	skeleton.position = -pelvis
 
 func hit_by_car(car_pos: Vector3, car_vel: Vector3, by_player: bool) -> bool:
 	if state == State.TUMBLING or state == State.SHATTERED:
@@ -116,7 +179,7 @@ func hit_by_car(car_pos: Vector3, car_vel: Vector3, by_player: bool) -> bool:
 
 	var is_shatter: bool = impact_speed >= SHATTER_SPEED_THRESHOLD
 
-	if is_shatter and model_root != null:
+	if is_shatter and animator != null:
 		state = State.SHATTERED
 		_shatter_into_parts(dir, car_vel, impact_speed)
 		if _manager != null and _manager.has_method("on_pedestrian_hit"):
@@ -124,49 +187,39 @@ func hit_by_car(car_pos: Vector3, car_vel: Vector3, by_player: bool) -> bool:
 		queue_free()
 		return true
 	else:
-		state = State.TUMBLING
+		var hit_pos: Vector3 = global_position
+		_begin_tumble()
 		var launch: float = maxf(impact_speed, 7.0)
 		tumble_vel = dir * launch * 0.95 + car_vel * 0.35 + Vector3(0.0, randf_range(5.5, 9.0), 0.0)
 		tumble_spin = Vector3(randf_range(-10.0, 10.0), randf_range(-8.0, 8.0), randf_range(-10.0, 10.0))
 		if _manager != null and _manager.has_method("on_pedestrian_hit"):
-			_manager.on_pedestrian_hit(global_position, false, by_player, impact_speed)
+			_manager.on_pedestrian_hit(hit_pos, false, by_player, impact_speed)
 		return true
 
 func _shatter_into_parts(hit_dir: Vector3, car_vel: Vector3, impact_speed: float) -> void:
 	var debris_root: Node = get_parent()
-	var part_nodes: Array[MeshInstance3D] = []
-	for pname in PART_NAMES:
-		var found: Node = _find_node(model_root, pname)
-		if found is MeshInstance3D:
-			part_nodes.append(found as MeshInstance3D)
-
 	var spawned_bodies: Array[RigidBody3D] = []
-	for mi in part_nodes:
-		if mi.mesh == null:
-			continue
-		var xf: Transform3D = mi.global_transform
+	for piece in _rig.pieces:
 		var body := RigidBody3D.new()
-		body.mass = 1.6 if mi.name == "Part_Torso" else 0.7
+		body.mass = 1.6 if piece["is_torso"] else 0.7
 		body.physics_material_override = PhysicsMaterial.new()
 		body.physics_material_override.bounce = 0.45
 		body.physics_material_override.friction = 0.65
 
-		# Reparent visual mesh cleanly onto RigidBody3D (preserving UV/texture/material)
-		var mesh_copy := MeshInstance3D.new()
-		mesh_copy.mesh = mi.mesh
-		mesh_copy.material_override = mi.get_active_material(0)
-		body.add_child(mesh_copy)
+		var piece_mesh := MeshInstance3D.new()
+		piece_mesh.mesh = piece["mesh"]
+		body.add_child(piece_mesh)
 
 		# Tight BoxShape3D collider matching each sliced limb
 		var col := CollisionShape3D.new()
 		var box := BoxShape3D.new()
-		var sz: Vector3 = mi.mesh.get_aabb().size
+		var sz: Vector3 = piece["size"]
 		box.size = Vector3(maxf(0.14, sz.x * 0.8), maxf(0.14, sz.y * 0.8), maxf(0.14, sz.z * 0.8))
 		col.shape = box
 		body.add_child(col)
 
 		debris_root.add_child(body)
-		body.global_transform = xf
+		body.global_transform = animator.piece_transform(piece)
 
 		# Carmageddon-style explosive outward scatter impulse
 		var scatter := Vector3(randf_range(-0.65, 0.65), randf_range(0.55, 1.35), randf_range(-0.65, 0.65))
@@ -177,12 +230,3 @@ func _shatter_into_parts(hit_dir: Vector3, car_vel: Vector3, impact_speed: float
 
 	if _manager != null and _manager.has_method("register_debris_parts"):
 		_manager.register_debris_parts(spawned_bodies)
-
-func _find_node(root: Node, target_name: String) -> Node:
-	if root.name == target_name:
-		return root
-	for c in root.get_children():
-		var f: Node = _find_node(c, target_name)
-		if f != null:
-			return f
-	return null

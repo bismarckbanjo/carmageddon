@@ -25,6 +25,8 @@ All 8 uploaded pedestrian models are normalized to `1.78 m` tall, grounded at `Y
 - `ped_common.glb`
 - `ped_player.glb`
 
+At load, `scripts/ped_rig.gd` merges the slices, builds a 21-bone skeleton with smooth weights, and re-cuts the 6 debris pieces along the joints. `scripts/ped_animator.gd` animates that skeleton procedurally: a walk-to-run gait with foot IK, plus the tumble. New T-pose models (1.78 m tall, facing +Z) work without manual rigging.
+
 - **Light bump (`< 13 m/s`):** Launches the pedestrian tumbling across the road.
 - **High-speed impact (`>= 13 m/s`):** Shatters the pedestrian into 6 independent tumbling `RigidBody3D` body parts with spin, ground bounce, burst particles, ground decal, brief arcade hitstop + camera shake, and combo scoring (`COMBO x2`, `x3`, …). Both the **player car** and **chasing patrol car** can trigger hits.
 - Detached debris parts are capped (`84`) and auto-despawned after 9 seconds to keep framerate silky smooth.
