@@ -59,6 +59,12 @@ The 8 models have already had their surface cracks closed (see Model Repair belo
 - Reaching level 3 opens a getaway point at the edge of town, shown by an arrow and a beam of light (`scripts/getaway_point.gd`). Reaching it unseen ends the run as an escape, with 50% added to the score.
 - Driving earns only 20% of the usual points while out of sight.
 
+### Car damage
+
+- Hard crashes, police rams and smashing barricades wear down the car's health (`scripts/car_damage.gd`). At zero the run ends as WRECKED.
+- Below 60 health the hood smokes, the car loses power, top speed and grip, and the steering wanders. Below 25 it also catches fire.
+- Two blue repair crosses are out on the roads at a time (`scripts/repair_pickups.gd`). Each restores 35 health, and a new one appears elsewhere 14 seconds later. An arrow by the speedometer points to the nearest when the car is below 60 health.
+
 ### Sidewalks, camera and saving
 
 - `scripts/ped_nav.gd` — sidewalk corners linked around each block and over the crosswalks, plus the walls and lamp posts pedestrians steer around. Built from the city at startup, so new blocks or buildings are picked up automatically.

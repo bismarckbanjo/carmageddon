@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scripts/game_manager.gd" id="1_gm"]
 [ext_resource type="Script" path="res://scripts/city_builder.gd" id="2_cb"]
@@ -8,7 +8,8 @@
 [ext_resource type="Script" path="res://scripts/police_manager.gd" id="6_po"]
 [ext_resource type="Script" path="res://scripts/wanted_stars.gd" id="7_ws"]
 [ext_resource type="Script" path="res://scripts/getaway_point.gd" id="8_gp"]
-[ext_resource type="Script" path="res://scripts/getaway_arrow.gd" id="9_ga"]
+[ext_resource type="Script" path="res://scripts/pointer_arrow.gd" id="9_ga"]
+[ext_resource type="Script" path="res://scripts/repair_pickups.gd" id="10_rp"]
 
 [sub_resource type="Environment" id="Environment_dusk"]
 background_mode = 1
@@ -66,6 +67,9 @@ script = ExtResource("6_po")
 
 [node name="GetawayPoint" type="Node3D" parent="."]
 script = ExtResource("8_gp")
+
+[node name="RepairPickups" type="Node3D" parent="."]
+script = ExtResource("10_rp")
 
 [node name="ChaseCam" type="Camera3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 0.965926, 0.258819, 0, -0.258819, 0.965926, 0, 7, -14)
@@ -219,7 +223,7 @@ anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 16.0
-offset_top = -98.0
+offset_top = -112.0
 offset_right = 160.0
 offset_bottom = -16.0
 grow_vertical = 0
@@ -243,6 +247,28 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.58, 0.64, 0.72, 1)
 theme_override_font_sizes/font_size = 12
 text = "MPH"
+
+[node name="CarBar" type="ProgressBar" parent="HUD/BottomLeft/VBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 10)
+max_value = 100.0
+value = 100.0
+show_percentage = false
+
+[node name="Repair" type="HBoxContainer" parent="HUD/BottomLeft/VBox"]
+visible = false
+layout_mode = 2
+
+[node name="Arrow" type="Control" parent="HUD/BottomLeft/VBox/Repair"]
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+script = ExtResource("9_ga")
+
+[node name="Label" type="Label" parent="HUD/BottomLeft/VBox/Repair"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.3, 0.75, 1, 1)
+theme_override_font_sizes/font_size = 13
+text = "REPAIR 60 m"
 
 [node name="Badge" type="Label" parent="HUD/BottomLeft/VBox"]
 visible = false

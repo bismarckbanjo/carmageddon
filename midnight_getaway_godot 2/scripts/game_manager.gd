@@ -21,9 +21,14 @@ extends Node3D
 @onready var evade_label: Label = $HUD/EvadeLabel
 @onready var getaway: GetawayPoint = $GetawayPoint
 @onready var getaway_row: Control = $HUD/Getaway
-@onready var getaway_arrow: GetawayArrow = $HUD/Getaway/Arrow
+@onready var getaway_arrow: PointerArrow = $HUD/Getaway/Arrow
 @onready var getaway_label: Label = $HUD/Getaway/Label
 @onready var speed_label: Label = $HUD/BottomLeft/VBox/SpeedRow/SpeedNum
+@onready var health_bar: ProgressBar = $HUD/BottomLeft/VBox/CarBar
+@onready var repair_row: Control = $HUD/BottomLeft/VBox/Repair
+@onready var repair_arrow: PointerArrow = $HUD/BottomLeft/VBox/Repair/Arrow
+@onready var repair_label: Label = $HUD/BottomLeft/VBox/Repair/Label
+@onready var repairs: RepairPickups = $RepairPickups
 @onready var badge_label: Label = $HUD/BottomLeft/VBox/Badge
 @onready var dist_label: Label = $HUD/BottomRight/VBox/ThreatHead/DistVal
 @onready var bust_bar: ProgressBar = $HUD/BottomRight/VBox/BustBar
@@ -51,6 +56,8 @@ var combo_popup_timer: float = 0.0
 var hitstop_timer: float = 0.0
 var alert_timer: float = 0.0
 var getaway_delay: float = 0.0
+var damage: CarDamage
+var health_fill := StyleBoxFlat.new()
 
 const BARRICADE_POINTS: int = 200
 const UNSEEN_PAY: float = 0.2 # Share of driving points earned while out of sight
@@ -92,6 +99,12 @@ func _ready() -> void:
 
 	ped_manager.setup_city(city_builder)
 	ped_manager.player_car = player
+	damage = CarDamage.new()
+	player.add_child(damage)
+	damage.setup(player)
+	health_fill.set_corner_radius_all(3)
+	health_bar.add_theme_stylebox_override("fill", health_fill)
+	repairs.setup(colliders)
 	police.setup(player, cop, chase_cam, colliders)
 	police.level_changed.connect(_on_wanted_level_changed)
 	police.level_dropped.connect(_on_wanted_level_dropped)
@@ -147,6 +160,8 @@ func _switch_camera() -> void:
 func _reset_entities() -> void:
 	player.reset_pose(Vector3(12.0, 0.0, -30.0), PI * 0.5)
 	cop.reset_pose(Vector3(-12.0, 0.0, -30.0), PI * 0.5)
+	damage.reset()
+	repairs.reset(player.global_position)
 	police.reset()
 	wanted_stars.set_level(1, false)
 	alert_label.visible = false
@@ -250,6 +265,7 @@ func _escape() -> void:
 	_end_run("ESCAPED!", ALERT_GOOD, "Getaway bonus +%d" % bonus)
 
 func _on_barricade_smashed() -> void:
+	damage.hurt(CarDamage.BARRICADE_DAMAGE)
 	score += float(BARRICADE_POINTS)
 	combo_label.text = "SMASHED THROUGH!  +%d" % BARRICADE_POINTS
 	combo_label.visible = true
@@ -285,6 +301,8 @@ func _physics_process(delta: float) -> void:
 		player.step_drive(delta, accel, steer, drift)
 		dist = police.step(delta, score)
 		_handle_pursuit(delta, dist)
+		if game_state == "playing":
+			_update_damage(delta)
 		if game_state == "playing":
 			_update_getaway(delta)
 		_update_hud(dist)
@@ -323,6 +341,20 @@ func _handle_pursuit(delta: float, flat_dist: float) -> void:
 		bust_meter = 100.0
 		_trigger_game_over()
 
+func _update_damage(delta: float) -> void:
+	damage.step(delta)
+	if police.bumped:
+		damage.rammed(police.bump_speed)
+	if damage.is_wrecked():
+		_end_run("WRECKED!", ALERT_BAD, "")
+		return
+	var avoid: Vector3 = getaway.global_position if getaway.active else Vector3.INF
+	if repairs.step(delta, player.global_position, damage.health < CarDamage.MAX_HEALTH, avoid):
+		damage.repair(RepairPickups.REPAIR)
+		combo_label.text = "REPAIRED"
+		combo_label.visible = true
+		combo_popup_timer = 1.45
+
 func _trigger_game_over() -> void:
 	_end_run("BUSTED!", ALERT_BAD, "")
 
@@ -340,6 +372,7 @@ func _end_run(title: String, color: Color, extra: String) -> void:
 	go_summary.text = "Survived %02d:%02d  |  Score %d  |  Hits %d  |  Top %d MPH  |  Wanted %d" % [mins, secs, final_score, ped_manager.get_total_hits(), top_mph, police.peak_level]
 	if not extra.is_empty():
 		go_summary.text = extra + "\n" + go_summary.text
+	_update_health_hud()
 	_update_escape_hud()
 	gameover_panel.visible = true
 
@@ -365,10 +398,27 @@ func _update_hud(dist: float) -> void:
 	else:
 		badge_label.visible = false
 
+	_update_health_hud()
 	_update_escape_hud()
 	dist_label.text = "%d m" % roundi(dist)
 	bust_bar.value = clampf(bust_meter, 0.0, 100.0)
 	bust_pct.text = "%d%%" % roundi(bust_meter)
+
+func _update_health_hud() -> void:
+	health_bar.value = damage.health
+	var ratio: float = damage.health / CarDamage.MAX_HEALTH
+	health_fill.bg_color = Color(0.95, 0.25, 0.2).lerp(Color(0.3, 0.85, 0.45), clampf((ratio - 0.2) / 0.6, 0.0, 1.0))
+	var target: Vector3 = repairs.nearest(player.global_position)
+	repair_row.visible = game_state == "playing" and damage.health < CarDamage.WEAR_BELOW and target != Vector3.INF
+	if repair_row.visible:
+		repair_arrow.point(_screen_angle(target), RepairPickups.COLOR)
+		repair_label.text = "REPAIR %d m" % roundi(Vector2(target.x - player.global_position.x, target.z - player.global_position.z).length())
+
+## Direction to a world position as an angle on screen (0 = straight ahead).
+func _screen_angle(target: Vector3) -> float:
+	var to: Vector3 = target - player.global_position
+	var view: Vector3 = -chase_cam.global_basis.z
+	return Vector2(view.x, view.z).angle_to(Vector2(to.x, to.z))
 
 func _update_escape_hud() -> void:
 	evade_label.visible = game_state == "playing" and not police.in_contact
@@ -380,10 +430,8 @@ func _update_escape_hud() -> void:
 	getaway_row.visible = game_state == "playing" and getaway.active
 	if getaway_row.visible:
 		var to: Vector3 = getaway.global_position - player.global_position
-		var view: Vector3 = -chase_cam.global_basis.z
-		var angle: float = Vector2(view.x, view.z).angle_to(Vector2(to.x, to.z))
 		var color: Color = GetawayPoint.SEEN_COLOR if police.in_contact else GetawayPoint.CLEAR_COLOR
-		getaway_arrow.point(angle, color)
+		getaway_arrow.point(_screen_angle(getaway.global_position), color)
 		getaway_label.text = "GETAWAY  %d m" % roundi(Vector2(to.x, to.z).length())
 		getaway_label.add_theme_color_override("font_color", color)
 
