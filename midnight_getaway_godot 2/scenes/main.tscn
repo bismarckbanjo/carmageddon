@@ -208,15 +208,23 @@ theme_override_constants/separation = 8
 
 [node name="CamBtn" type="Button" parent="HUD/TopRight"]
 layout_mode = 2
+focus_mode = 0
 text = "CAM: CHASE"
 
 [node name="SoundBtn" type="Button" parent="HUD/TopRight"]
 layout_mode = 2
+focus_mode = 0
 text = "SOUND ON"
 
 [node name="RestartBtn" type="Button" parent="HUD/TopRight"]
 layout_mode = 2
+focus_mode = 0
 text = "R"
+
+[node name="PauseBtn" type="Button" parent="HUD/TopRight"]
+layout_mode = 2
+focus_mode = 0
+text = "PAUSE"
 
 [node name="BottomLeft" type="PanelContainer" parent="HUD"]
 anchors_preset = 2
@@ -389,7 +397,7 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.75, 0.82, 0.9, 1)
 text = "WASD / Arrows: Drive   Space: Drift   Shift: Nitro
 Lose the police, then reach the getaway to escape.
-C: Camera   R: Restart   M: Sound on / off"
+C: Camera   R: Restart   M: Sound   Esc: Pause"
 horizontal_alignment = 1
 
 [node name="StartBtn" type="Button" parent="HUD/StartOverlay/Card"]

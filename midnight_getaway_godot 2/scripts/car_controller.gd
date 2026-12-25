@@ -182,11 +182,11 @@ func step_drive(delta: float, accel_input: float, steer_input: float, handbrake:
 
 	var force: float = 0.0
 	if accel_input > 0.0:
-		force = engine_accel * (1.0 - 0.35 * wear)
+		force = engine_accel * (1.0 - 0.35 * wear) * accel_input
 		if boosting:
 			force += BOOST_ACCEL
 	elif accel_input < 0.0:
-		force = -brake_decel if fwd_spd > 1.0 else -15.0
+		force = (brake_decel if fwd_spd > 1.0 else 15.0) * accel_input
 
 	var previous_spd: float = fwd_spd
 	fwd_spd += force * delta
