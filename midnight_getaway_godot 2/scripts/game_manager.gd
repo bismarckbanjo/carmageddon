@@ -41,6 +41,12 @@ var orbit_time: float = 0.0
 var combo_popup_timer: float = 0.0
 var hitstop_timer: float = 0.0
 
+const SAVE_PATH: String = "user://save.cfg"
+const CAM_CLEARANCE: float = 0.6 # Gap kept between the camera and walls
+var cam_obstacles: Array[AABB] = []
+var cam_pos: Vector3 = Vector3.ZERO # Camera before it is pulled in by walls
+var cam_arm: float = 1.0 # 1 = full distance from the car
+
 var cam_modes := [
 	{"name": "CHASE", "dist": 11.5, "height": 5.2, "look": 5.5},
 	{"name": "CLOSE", "dist": 7.8,  "height": 3.4, "look": 4.5},
@@ -63,7 +69,10 @@ func _ready() -> void:
 	player.colliders = colliders
 	cop.colliders = colliders
 	cop.target_car = player
+	for box in colliders:
+		cam_obstacles.append(box.grow(CAM_CLEARANCE))
 
+	ped_manager.setup_city(city_builder)
 	ped_manager.player_car = player
 	ped_manager.cop_car = cop
 	ped_manager.pedestrian_struck.connect(_on_pedestrian_struck)
@@ -74,6 +83,7 @@ func _ready() -> void:
 	start_btn.pressed.connect(_start_game)
 	retry_btn.pressed.connect(_start_game)
 
+	_load_best_score()
 	_update_sound_button()
 	_reset_entities()
 
@@ -127,7 +137,29 @@ func _reset_entities() -> void:
 	combo_label.visible = false
 	_update_hud(24.0)
 
+func _load_best_score() -> void:
+	var save := ConfigFile.new()
+	if save.load(SAVE_PATH) == OK:
+		best_score = int(save.get_value("scores", "best", 0))
+
+## Keeps a new best even when the run ends early (restart or quitting mid-chase).
+func _record_best_score() -> void:
+	var run_score: int = int(floor(score))
+	if run_score <= best_score:
+		return
+	best_score = run_score
+	var save := ConfigFile.new()
+	save.load(SAVE_PATH) # Keep any other saved values
+	save.set_value("scores", "best", best_score)
+	var err: int = save.save(SAVE_PATH)
+	if err != OK:
+		push_warning("Could not save best score (error %d)" % err)
+
+func _exit_tree() -> void:
+	_record_best_score()
+
 func _start_game() -> void:
+	_record_best_score()
 	_reset_entities()
 	game_state = "playing"
 	start_panel.visible = false
@@ -231,8 +263,7 @@ func _trigger_game_over() -> void:
 	game_state = "gameover"
 	Engine.time_scale = 1.0
 	var final_score: int = int(floor(score))
-	if final_score > best_score:
-		best_score = final_score
+	_record_best_score()
 	best_label.text = str(best_score)
 	var mins: int = int(elapsed) / 60
 	var secs: int = int(elapsed) % 60
@@ -268,27 +299,58 @@ func _update_hud(dist: float) -> void:
 func _update_camera(delta: float) -> void:
 	if game_state == "menu":
 		orbit_time += delta * 0.28
-		chase_cam.global_position = Vector3(
+		cam_pos = Vector3(
 			player.global_position.x - 10.0 + cos(orbit_time) * 20.0,
 			5.8 + sin(orbit_time * 1.4) * 1.0,
 			player.global_position.z + sin(orbit_time) * 18.0
 		)
-		chase_cam.look_at(Vector3(player.global_position.x - 6.0, 1.0, player.global_position.z), Vector3.UP)
+		var focus := Vector3(player.global_position.x - 6.0, 1.0, player.global_position.z)
+		_place_camera(focus, cam_pos, delta)
+		chase_cam.look_at(focus, Vector3.UP)
 		return
 
 	var mode: Dictionary = cam_modes[cam_mode_idx]
 	var fwd := Vector3(sin(player.yaw), 0.0, cos(player.yaw))
 	var zoom: float = minf(2.6, absf(player.forward_speed) * 0.075)
 	var target_pos: Vector3 = player.global_position - fwd * (float(mode["dist"]) + zoom) + Vector3(0.0, float(mode["height"]) + zoom * 0.25, 0.0)
-	chase_cam.global_position = chase_cam.global_position.lerp(target_pos, minf(1.0, delta * 6.5))
+	cam_pos = cam_pos.lerp(target_pos, minf(1.0, delta * 6.5))
+	var wanted: Vector3 = cam_pos
 
 	if cam_shake > 0.0:
-		chase_cam.global_position.x += randf_range(-0.4, 0.4) * cam_shake
-		chase_cam.global_position.y += randf_range(-0.25, 0.25) * cam_shake
+		wanted.x += randf_range(-0.4, 0.4) * cam_shake
+		wanted.y += randf_range(-0.25, 0.25) * cam_shake
 		cam_shake = maxf(0.0, cam_shake - delta * 2.8)
+
+	_place_camera(player.global_position + Vector3(0.0, 1.6, 0.0), wanted, delta)
 
 	var look_tgt: Vector3 = player.global_position + fwd * float(mode["look"]) + Vector3(0.0, 1.1, 0.0)
 	chase_cam.look_at(look_tgt, Vector3.UP)
+
+## Puts the camera at `wanted`, sliding it in towards `anchor` when a wall is between them.
+func _place_camera(anchor: Vector3, wanted: Vector3, delta: float) -> void:
+	var clear: float = _clear_fraction(anchor, wanted)
+	# Ease back out slowly, but never spend a frame inside a wall on the way in.
+	cam_arm = minf(clear, lerpf(cam_arm, 1.0, minf(1.0, delta * 2.5)))
+	var pos: Vector3 = anchor.lerp(wanted, cam_arm)
+	# Rise a little when close, to see over the car.
+	pos.y += (1.0 - cam_arm) * 2.2
+	chase_cam.global_position = pos
+
+func _clear_fraction(from: Vector3, to: Vector3) -> float:
+	var length: float = from.distance_to(to)
+	if length < 0.01:
+		return 1.0
+	var clear: float = 1.0
+	for box in cam_obstacles:
+		var hit: Variant = box.intersects_segment(from, to)
+		if hit != null:
+			clear = minf(clear, from.distance_to(hit) / length)
+	# Perimeter walls
+	var limit: float = CityBuilder.ARENA_HALF - CAM_CLEARANCE
+	for axis: int in [Vector3.AXIS_X, Vector3.AXIS_Z]:
+		if absf(to[axis]) > limit and absf(from[axis]) < limit:
+			clear = minf(clear, (signf(to[axis]) * limit - from[axis]) / (to[axis] - from[axis]))
+	return clear
 
 func _fill_audio_buffer(cop_dist: float) -> void:
 	if not sound_enabled or game_state != "playing" or audio_playback == null:

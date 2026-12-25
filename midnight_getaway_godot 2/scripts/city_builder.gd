@@ -6,6 +6,7 @@ class_name CityBuilder
 ## grounded squarely at Y = 0.0 with matching StaticBody3D + AABB collision data.
 
 const ARENA_HALF: float = 126.0
+const CURB_HEIGHT: float = 0.24
 const CITY_PATHS := {
 	"empire_state": "res://assets/city/empire_state.glb",
 	"brick_corner": "res://assets/city/brick_corner.glb",
@@ -17,10 +18,14 @@ const CITY_PATHS := {
 }
 
 var colliders: Array[AABB] = []
+var sidewalks: Array[Rect2] = [] ## Raised pavement around each block, in XZ
+var lamp_posts := PackedVector2Array()
 var _templates: Dictionary = {}
 
 func build_city() -> Array[AABB]:
 	colliders.clear()
+	sidewalks.clear()
+	lamp_posts.clear()
 	_build_ground_and_markings()
 	_build_sidewalks_and_lamps()
 	_build_perimeter_walls()
@@ -107,11 +112,12 @@ func _build_sidewalks_and_lamps() -> void:
 			var pad_size: float = 22.0 if is_center else 34.0
 			var curb := MeshInstance3D.new()
 			var cm := BoxMesh.new()
-			cm.size = Vector3(pad_size, 0.24, pad_size)
+			cm.size = Vector3(pad_size, CURB_HEIGHT, pad_size)
 			curb.mesh = cm
-			curb.position = Vector3(bx, 0.12, bz)
+			curb.position = Vector3(bx, CURB_HEIGHT * 0.5, bz)
 			curb.material_override = curb_mat
 			add_child(curb)
+			sidewalks.append(Rect2(bx - pad_size * 0.5, bz - pad_size * 0.5, pad_size, pad_size))
 
 			var lo: float = 10.2 if is_center else 16.0
 			for ox in [-lo, lo]:
@@ -124,6 +130,7 @@ func _build_sidewalks_and_lamps() -> void:
 					pole.mesh = pm
 					pole.position = Vector3(bx + ox, 4.1, bz + oz)
 					pole.material_override = pole_mat
+					lamp_posts.append(Vector2(bx + ox, bz + oz))
 					add_child(pole)
 
 					var bulb := MeshInstance3D.new()
