@@ -82,6 +82,9 @@ func _update_ai(delta: float, car_positions: Array[Vector3], arena_half: float) 
 			var a: float = atan2(walk_dir.x, walk_dir.z) + turn
 			walk_dir = Vector3(sin(a), 0.0, cos(a))
 
+	var limit: float = arena_half - 6.0
+	_steer_off_edge(limit)
+
 	# Turn the body with a smoothed yaw rate, slow down through sharp turns, and always
 	# travel the way the body faces so the feet never skate sideways.
 	var fleeing: bool = state == State.FLEEING
@@ -96,16 +99,29 @@ func _update_ai(delta: float, car_positions: Array[Vector3], arena_half: float) 
 	global_position += Vector3(sin(rotation.y), 0.0, cos(rotation.y)) * move_speed * delta
 
 	# Keep inside arena perimeter
-	var lim: float = arena_half - 6.0
-	if absf(global_position.x) > lim:
-		global_position.x = clampf(global_position.x, -lim, lim)
-		walk_dir.x = -walk_dir.x
-	if absf(global_position.z) > lim:
-		global_position.z = clampf(global_position.z, -lim, lim)
-		walk_dir.z = -walk_dir.z
+	global_position.x = clampf(global_position.x, -limit, limit)
+	global_position.z = clampf(global_position.z, -limit, limit)
 
 	if animator != null:
 		animator.locomote(delta, move_speed, turn_rate, _look_yaw(nearest_car, nearest_dist))
+
+## At the arena edge, strollers turn back inside and fleeing peds run along the edge.
+## Only an outward heading is changed, so the turn can finish while still at the edge.
+func _steer_off_edge(limit: float) -> void:
+	for axis: int in [Vector3.AXIS_X, Vector3.AXIS_Z]:
+		var pos: float = global_position[axis]
+		if absf(pos) < limit - 0.01 or walk_dir[axis] * pos <= 0.0:
+			continue
+		if state == State.STROLLING:
+			walk_dir[axis] = -walk_dir[axis]
+			continue
+		walk_dir[axis] = 0.0
+		var other: int = Vector3.AXIS_Z if axis == Vector3.AXIS_X else Vector3.AXIS_X
+		if absf(walk_dir[other]) < 0.1:
+			# Cornered head-on: commit to the way the body already leans.
+			var facing := Vector3(sin(rotation.y), 0.0, cos(rotation.y))
+			walk_dir[other] = 1.0 if facing[other] >= 0.0 else -1.0
+		walk_dir = walk_dir.normalized()
 
 ## Yaw (relative to the body) needed to watch a nearby car, or 0 to look ahead.
 func _look_yaw(car: Vector3, dist: float) -> float:
@@ -206,9 +222,11 @@ func _shatter_into_parts(hit_dir: Vector3, car_vel: Vector3, impact_speed: float
 		body.physics_material_override.bounce = 0.45
 		body.physics_material_override.friction = 0.65
 
-		var piece_mesh := MeshInstance3D.new()
-		piece_mesh.mesh = piece["mesh"]
-		body.add_child(piece_mesh)
+		# The limb keeps the exact pose it had on impact, bent joints included.
+		var xf: Transform3D = animator.piece_transform(piece)
+		var limb: Skeleton3D = animator.freeze_piece(piece)
+		limb.transform = xf.affine_inverse() * skeleton.global_transform
+		body.add_child(limb)
 
 		# Tight BoxShape3D collider matching each sliced limb
 		var col := CollisionShape3D.new()
@@ -219,7 +237,7 @@ func _shatter_into_parts(hit_dir: Vector3, car_vel: Vector3, impact_speed: float
 		body.add_child(col)
 
 		debris_root.add_child(body)
-		body.global_transform = animator.piece_transform(piece)
+		body.global_transform = xf
 
 		# Carmageddon-style explosive outward scatter impulse
 		var scatter := Vector3(randf_range(-0.65, 0.65), randf_range(0.55, 1.35), randf_range(-0.65, 0.65))

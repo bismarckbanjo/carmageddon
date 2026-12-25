@@ -49,7 +49,8 @@ var skin: Skin
 var joints := PackedVector3Array()
 var align: Array[Quaternion] = []
 var aabb: AABB
-## Debris: { mesh: ArrayMesh, anchor: int, offset: Vector3, size: Vector3 }
+## Debris: { mesh: skinned ArrayMesh, anchor: int, is_torso: bool, offset: Vector3, size: Vector3 }.
+## Offset (from the anchor joint) and size are measured in the canonical stance.
 var pieces: Array[Dictionary] = []
 
 var hands_in_pockets: bool = false
@@ -80,7 +81,8 @@ static func build(scene: PackedScene) -> PedRig:
 	return rig
 
 
-func create_skeleton() -> Skeleton3D:
+## Skinned body, or a single debris piece when its mesh is given.
+func create_skeleton(body_mesh: ArrayMesh = mesh) -> Skeleton3D:
 	var skel := Skeleton3D.new()
 	for b in BONE_COUNT:
 		skel.add_bone(Bone.keys()[b])
@@ -95,7 +97,7 @@ func create_skeleton() -> Skeleton3D:
 
 	var mi := MeshInstance3D.new()
 	mi.name = "Body"
-	mi.mesh = mesh
+	mi.mesh = body_mesh
 	mi.skin = skin
 	mi.custom_aabb = AABB(Vector3(-1.2, -0.4, -1.2), Vector3(2.4, 2.8, 2.4))
 	skel.add_child(mi)
@@ -327,9 +329,7 @@ func _build_skinned_mesh(normals: PackedVector3Array, uvs: PackedVector2Array,
 	bones.resize(count * 4)
 	weights.resize(count * 4)
 	var stance_verts := PackedVector3Array()
-	var stance_normals := PackedVector3Array()
 	stance_verts.resize(count)
-	stance_normals.resize(count)
 	var vert_piece := PackedInt32Array()
 	vert_piece.resize(count)
 
@@ -350,7 +350,6 @@ func _build_skinned_mesh(normals: PackedVector3Array, uvs: PackedVector2Array,
 			w[best] = 0.0
 		vert_piece[i] = _PIECE_OF_BONE[picked[0]]
 		var sv := Vector3.ZERO
-		var sn := Vector3.ZERO
 		for k in 4:
 			var b: int = picked[k]
 			var bw: float = weights[i * 4 + k] / total
@@ -358,9 +357,7 @@ func _build_skinned_mesh(normals: PackedVector3Array, uvs: PackedVector2Array,
 			weights[i * 4 + k] = bw
 			if bw > 0.0:
 				sv += (stance[b] + align[b] * (_verts[i] - joints[b])) * bw
-				sn += (align[b] * normals[i]) * bw
 		stance_verts[i] = sv
-		stance_normals[i] = sn.normalized()
 
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -378,17 +375,26 @@ func _build_skinned_mesh(normals: PackedVector3Array, uvs: PackedVector2Array,
 	for b in BONE_COUNT:
 		skin.add_bind(b, Transform3D(Basis.IDENTITY, -joints[b]))
 
-	_build_pieces(stance, stance_verts, stance_normals, uvs, indices, vert_piece, material)
+	_build_pieces(stance, stance_verts, arrays, vert_piece, material)
 
 
-func _build_pieces(stance: PackedVector3Array, verts: PackedVector3Array, normals: PackedVector3Array,
-		uvs: PackedVector2Array, indices: PackedInt32Array, vert_piece: PackedInt32Array, material: Material) -> void:
+func _build_pieces(stance: PackedVector3Array, stance_verts: PackedVector3Array, body: Array,
+		vert_piece: PackedInt32Array, material: Material) -> void:
+	var normals: PackedVector3Array = body[Mesh.ARRAY_NORMAL]
+	var uvs: PackedVector2Array = body[Mesh.ARRAY_TEX_UV]
+	var indices: PackedInt32Array = body[Mesh.ARRAY_INDEX]
+	var bones: PackedInt32Array = body[Mesh.ARRAY_BONES]
+	var weights: PackedFloat32Array = body[Mesh.ARRAY_WEIGHTS]
 	for piece in PIECE_ANCHORS.size():
 		var remap: Dictionary = {}
 		var pv := PackedVector3Array()
 		var pn := PackedVector3Array()
 		var pu := PackedVector2Array()
 		var pi := PackedInt32Array()
+		var pb := PackedInt32Array()
+		var pw := PackedFloat32Array()
+		var lo := Vector3.INF
+		var hi := -Vector3.INF
 		for t in range(0, indices.size(), 3):
 			var a: int = vert_piece[indices[t]]
 			var b: int = vert_piece[indices[t + 1]]
@@ -401,29 +407,29 @@ func _build_pieces(stance: PackedVector3Array, verts: PackedVector3Array, normal
 				var src: int = indices[t + k]
 				if not remap.has(src):
 					remap[src] = pv.size()
-					pv.append(verts[src])
+					pv.append(_verts[src])
+					pb.append_array(bones.slice(src * 4, src * 4 + 4))
+					pw.append_array(weights.slice(src * 4, src * 4 + 4))
+					lo = lo.min(stance_verts[src])
+					hi = hi.max(stance_verts[src])
 					pn.append(normals[src])
 					pu.append(uvs[src])
 				pi.append(remap[src])
 		if pi.is_empty():
 			continue
-		var box := AABB(pv[0], Vector3.ZERO)
-		for v in pv:
-			box = box.expand(v)
-		var center: Vector3 = box.get_center()
-		for i in pv.size():
-			pv[i] -= center
 		var arrays: Array = []
 		arrays.resize(Mesh.ARRAY_MAX)
 		arrays[Mesh.ARRAY_VERTEX] = pv
 		arrays[Mesh.ARRAY_NORMAL] = pn
 		arrays[Mesh.ARRAY_TEX_UV] = pu
 		arrays[Mesh.ARRAY_INDEX] = pi
+		arrays[Mesh.ARRAY_BONES] = pb
+		arrays[Mesh.ARRAY_WEIGHTS] = pw
 		var piece_mesh := ArrayMesh.new()
 		piece_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		piece_mesh.surface_set_material(0, material)
 		var anchor: int = PIECE_ANCHORS[piece]
 		pieces.append({
 			"mesh": piece_mesh, "anchor": anchor, "is_torso": piece == TORSO_PIECE,
-			"offset": center - stance[anchor], "size": box.size,
+			"offset": (lo + hi) * 0.5 - stance[anchor], "size": hi - lo,
 		})

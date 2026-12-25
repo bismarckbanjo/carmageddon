@@ -268,12 +268,21 @@ func tumble(delta: float, energy: float) -> void:
 
 # --- Shared ----------------------------------------------------------------------------
 
-## World transform for a debris piece so it starts exactly where the limb currently is.
+## World transform for a debris piece's body: centred on the limb and aligned with it.
 func piece_transform(piece: Dictionary) -> Transform3D:
 	var bone: int = piece["anchor"]
 	var pose: Transform3D = skeleton.get_bone_global_pose(bone)
 	pose.basis = pose.basis * Basis(rig.align[bone].inverse())
 	return skeleton.global_transform * pose * Transform3D(Basis.IDENTITY, piece["offset"])
+
+
+## A detached copy of one debris piece, frozen in the current pose.
+func freeze_piece(piece: Dictionary) -> Skeleton3D:
+	var copy: Skeleton3D = rig.create_skeleton(piece["mesh"])
+	for b in PedRig.BONE_COUNT:
+		copy.set_bone_pose_rotation(b, skeleton.get_bone_pose_rotation(b))
+	copy.set_bone_pose_position(B.HIPS, skeleton.get_bone_pose_position(B.HIPS))
+	return copy
 
 
 func _apply(pelvis: Vector3) -> void:
