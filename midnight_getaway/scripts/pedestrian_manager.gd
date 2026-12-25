@@ -235,6 +235,17 @@ func on_pedestrian_hit(pos: Vector3, is_shatter: bool, by_player: bool, _impact_
 	pedestrian_struck.emit(pts, _combo, is_shatter, by_player)
 
 func _spawn_impact_burst(pos: Vector3, is_shatter: bool) -> void:
+	var particles: CPUParticles3D = _make_burst(is_shatter)
+	_fx_container.add_child(particles)
+	particles.global_position = Vector3(pos.x, 0.9, pos.z)
+
+	# Auto-free burst after lifetime
+	get_tree().create_timer(1.2, false).timeout.connect(func() -> void:
+		if is_instance_valid(particles):
+			particles.queue_free()
+	)
+
+func _make_burst(is_shatter: bool) -> CPUParticles3D:
 	var particles := CPUParticles3D.new()
 	particles.emitting = true
 	particles.one_shot = true
@@ -255,17 +266,20 @@ func _spawn_impact_burst(pos: Vector3, is_shatter: bool) -> void:
 	mat.emission_energy_multiplier = 1.6
 	mesh.material = mat
 	particles.mesh = mesh
-
-	_fx_container.add_child(particles)
-	particles.global_position = Vector3(pos.x, 0.9, pos.z)
-
-	# Auto-free burst after lifetime
-	get_tree().create_timer(1.2, false).timeout.connect(func() -> void:
-		if is_instance_valid(particles):
-			particles.queue_free()
-	)
+	return particles
 
 func _spawn_ground_decal(pos: Vector3) -> void:
+	var decal: MeshInstance3D = _make_decal()
+	_fx_container.add_child(decal)
+	decal.global_position = Vector3(pos.x, nav.ground_height(pos) + 0.025, pos.z)
+	_decals.append(decal)
+
+	while _decals.size() > MAX_DECALS:
+		var old: Node3D = _decals.pop_front()
+		if is_instance_valid(old):
+			old.queue_free()
+
+func _make_decal() -> MeshInstance3D:
 	var decal := MeshInstance3D.new()
 	var disc := CylinderMesh.new()
 	disc.top_radius = randf_range(0.95, 1.55)
@@ -278,14 +292,16 @@ func _spawn_ground_decal(pos: Vector3) -> void:
 	mat.roughness = 0.35
 	disc.material = mat
 	decal.mesh = disc
-	_fx_container.add_child(decal)
-	decal.global_position = Vector3(pos.x, nav.ground_height(pos) + 0.025, pos.z)
-	_decals.append(decal)
+	return decal
 
-	while _decals.size() > MAX_DECALS:
-		var old: Node3D = _decals.pop_front()
-		if is_instance_valid(old):
-			old.queue_free()
+## One of everything that only appears when someone is hit, for ShaderWarmup.
+func sample_effects() -> Array[Node3D]:
+	var samples: Array[Node3D] = [_make_burst(true), _make_burst(false), _make_decal()]
+	for rig in _rigs:
+		samples.append(rig.create_skeleton())
+		for piece in rig.pieces:
+			samples.append(rig.create_skeleton(piece["mesh"]))
+	return samples
 
 ## Where people are, for drivers to watch out for.
 func positions() -> Array[Vector3]:

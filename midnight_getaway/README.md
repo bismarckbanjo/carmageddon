@@ -15,6 +15,8 @@ A ready-to-open **Godot 4.x** 3D getaway chase project featuring your rigged con
 | Drive & steer | WASD / Arrow keys | Triggers, and left stick or D-pad |
 | Drift. The back end swings out; let go to straighten up | Space | A / Cross |
 | Nitro boost (hold while accelerating) | Shift | X / Square or RB / R1 |
+| Look behind | Hold Q | LB / L1 |
+| Look around | Drag the mouse | Right stick |
 | Switch camera (`CHASE` / `CLOSE` / `LOW`) | C | Y / Triangle |
 | Pause | Esc or P | Start / Options |
 | Restart | Hold R | In the pause menu |
@@ -129,7 +131,8 @@ On the handbrake the nose turns first and the car's direction of travel follows,
 ### Sidewalks, camera and saving
 
 - `scripts/ped_nav.gd` — sidewalk corners linked around each block and over the crosswalks, plus the walls and lamp posts pedestrians steer around. Built from the city at startup, so new blocks or buildings are picked up automatically.
-- The chase camera slides in towards the car when a building, bus or perimeter wall is in the way (`_place_camera` in `scripts/game_manager.gd`).
+- The chase camera slides in towards the car when a building, bus or perimeter wall is in the way (`_place_camera` in `scripts/game_manager.gd`). `scripts/look_control.gd` handles looking behind and around.
+- `scripts/shader_warmup.gd` draws everything once behind the loading screen, so new materials don't freeze the game mid-chase. Anything created only during a run should be added to `PedestrianManager.sample_effects()` or passed in the same way.
 - The best score is saved to `user://save.cfg` when a run ends, restarts or the game closes. The sound and volume settings are kept there too.
 
 ## Model Repair (`tools/`)

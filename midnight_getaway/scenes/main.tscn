@@ -409,6 +409,7 @@ text = "On foot   WASD / Arrows: Walk   Shift: Run   E: Get in / out
 Driving   WASD / Arrows: Drive   Space: Drift   Shift: Nitro
 Steal the convertible, or step in front of a car to stop it.
 Lose the police, then reach the getaway to escape.
+Hold Q: Look behind   Drag mouse: Look around
 C: Camera   Hold R: Restart   M: Sound   Esc: Pause"
 horizontal_alignment = 1
 

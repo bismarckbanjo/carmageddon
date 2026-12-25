@@ -77,7 +77,7 @@ const ALERT_BAD := Color(1.0, 0.35, 0.32)
 const ALERT_GOOD := Color(0.35, 1.0, 0.6)
 const TRAFFIC_MISS_POINTS: int = 60
 const RETRY_FOCUS_DELAY: float = 0.7 # So a tap of drift as you crash doesn't skip the results
-const PAD_HELP: String = "On foot   Left stick: Walk   RB: Run   B: Get in / out\nDriving   Triggers: Gas / Brake   A: Drift   X or RB: Nitro\nSteal the convertible, or step in front of a car to stop it.\nLose the police, then reach the getaway to escape."
+const PAD_HELP: String = "On foot   Left stick: Walk   RB: Run   B: Get in / out\nDriving   Triggers: Gas / Brake   A: Drift   X or RB: Nitro\nRight stick: Look around   LB: Look behind\nSteal the convertible, or step in front of a car to stop it.\nLose the police, then reach the getaway to escape."
 
 const PARKED_AT := Vector3(-2.0, 0.0, -41.4) # The convertible, by the curb
 const PARKED_YAW: float = -PI * 0.5
@@ -131,6 +131,8 @@ var prompt_label: Label
 var foot_cam_yaw: float = 0.0
 var look_offset: Vector3 = Vector3.ZERO # Eases the view over from walking to driving
 var last_look: Vector3 = Vector3.ZERO
+var look := LookControl.new()
+var was_behind: bool = false
 
 func _ready() -> void:
 	var colliders: Array[AABB] = city_builder.build_city()
@@ -177,6 +179,7 @@ func _ready() -> void:
 	traffic.near_miss.connect(_on_traffic_near_miss)
 	police.watch_traffic(traffic.spots)
 
+	add_child(look)
 	_setup_on_foot()
 	sound_btn.pressed.connect(_toggle_sound)
 	cam_btn.pressed.connect(_switch_camera)
@@ -211,6 +214,11 @@ func _ready() -> void:
 	_apply_sound()
 	_reset_entities()
 	start_btn.grab_focus()
+	var warmup := ShaderWarmup.new()
+	add_child(warmup)
+	var dentable: Array[Node] = []
+	dentable.assign(traffic.cars)
+	warmup.run(self, $HUD, chase_cam, ped_manager.sample_effects(), dentable)
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton or event is InputEventJoypadMotion and absf(event.axis_value) > 0.3:
@@ -256,6 +264,7 @@ func _switch_camera() -> void:
 	cam_btn.text = "CAM: %s" % cam_modes[cam_mode_idx]["name"]
 
 func _reset_entities() -> void:
+	look.reset()
 	_back_on_foot()
 	nitro.reset()
 	tire_marks.reset()
@@ -615,17 +624,23 @@ func _update_camera(delta: float) -> void:
 		_place_camera(focus, cam_pos, delta)
 		chase_cam.look_at(focus, Vector3.UP)
 		return
+	look.step(delta)
+	var cut: bool = look.behind != was_behind # Looking behind is a cut, not a swing round.
+	was_behind = look.behind
+	if cut:
+		look_offset = Vector3.ZERO
 	if on_foot:
-		_update_foot_camera(delta)
+		_update_foot_camera(delta, cut)
 		return
 
 	var mode: Dictionary = cam_modes[cam_mode_idx]
 	# Follow the direction of travel more than the nose, so a drift is seen side-on.
-	var cam_yaw: float = player.yaw - player.slide * 0.7
+	var cam_yaw: float = player.yaw - player.slide * 0.7 + look.yaw + (PI if look.behind else 0.0)
 	var fwd := Vector3(sin(cam_yaw), 0.0, cos(cam_yaw))
 	var zoom: float = minf(2.6, absf(player.forward_speed) * 0.075)
-	var target_pos: Vector3 = player.global_position - fwd * (float(mode["dist"]) + zoom) + Vector3(0.0, float(mode["height"]) + zoom * 0.25, 0.0)
-	cam_pos = cam_pos.lerp(target_pos, minf(1.0, delta * 6.5))
+	var back: float = float(mode["dist"]) + zoom
+	var target_pos: Vector3 = player.global_position - fwd * back * cos(look.pitch) + Vector3.UP * _cam_height(float(mode["height"]) + zoom * 0.25, back)
+	cam_pos = target_pos if cut else cam_pos.lerp(target_pos, minf(1.0, delta * 6.5))
 	var wanted: Vector3 = cam_pos
 
 	if cam_shake > 0.0:
@@ -642,6 +657,10 @@ func _update_camera(delta: float) -> void:
 	look_offset *= exp(-4.0 * delta)
 	last_look = look_tgt + look_offset
 	chase_cam.look_at(last_look, Vector3.UP)
+
+## Camera height once the player's look up or down is added, kept off the road.
+func _cam_height(height: float, back: float) -> float:
+	return maxf(0.6, height + back * sin(look.pitch))
 
 ## Puts the camera at `wanted`, sliding it in towards `anchor` when a wall is between them.
 func _place_camera(anchor: Vector3, wanted: Vector3, delta: float) -> void:
@@ -981,16 +1000,24 @@ func _clear_of(pos: Vector3, car: Transform3D) -> Vector3:
 			pos += out / dist * (room - dist)
 	return pos
 
-func _foot_cam_spot() -> Vector3:
-	var fwd := Vector3(sin(foot_cam_yaw), 0.0, cos(foot_cam_yaw))
-	return walker.global_position - fwd * float(FOOT_CAM["dist"]) + Vector3.UP * float(FOOT_CAM["height"])
+## Which way the view on foot faces. Walking still goes by foot_cam_yaw while looking behind.
+func _foot_view() -> Vector3:
+	var yaw: float = foot_cam_yaw + (PI if look.behind else 0.0)
+	return Vector3(sin(yaw), 0.0, cos(yaw))
 
-func _update_foot_camera(delta: float) -> void:
+func _foot_cam_spot() -> Vector3:
+	var back: float = FOOT_CAM["dist"]
+	return walker.global_position - _foot_view() * back * cos(look.pitch) + Vector3.UP * _cam_height(FOOT_CAM["height"], back)
+
+func _update_foot_camera(delta: float, cut: bool) -> void:
+	foot_cam_yaw += look.take_yaw()
 	# Swings round behind the player, but not when they walk towards the camera.
 	var behind: float = angle_difference(foot_cam_yaw, walker.yaw)
 	var pull: float = minf(1.0, walker.speed / OnFoot.WALK_SPEED) * (1.0 - smoothstep(2.0, 2.9, absf(behind)))
+	if look.is_busy():
+		pull = 0.0
 	foot_cam_yaw += behind * pull * minf(1.0, delta * 1.7)
-	cam_pos = cam_pos.lerp(_foot_cam_spot(), minf(1.0, delta * 9.0))
+	cam_pos = _foot_cam_spot() if cut else cam_pos.lerp(_foot_cam_spot(), minf(1.0, delta * 9.0))
 	_place_camera(walker.global_position + Vector3.UP * 1.5, cam_pos, delta)
 	chase_cam.fov = lerpf(chase_cam.fov, base_fov, minf(1.0, delta * 5.0))
 	look_offset *= exp(-4.0 * delta)
@@ -998,5 +1025,4 @@ func _update_foot_camera(delta: float) -> void:
 	chase_cam.look_at(last_look, Vector3.UP)
 
 func _foot_look() -> Vector3:
-	var fwd := Vector3(sin(foot_cam_yaw), 0.0, cos(foot_cam_yaw))
-	return walker.global_position + fwd * float(FOOT_CAM["look"]) + Vector3.UP * 1.2
+	return walker.global_position + _foot_view() * float(FOOT_CAM["look"]) + Vector3.UP * 1.2

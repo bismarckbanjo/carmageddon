@@ -11,11 +11,11 @@ signal volume_saved(value: float) ## Sent once when the menu closes.
 
 const KEYS: Array = [
 	["Walk / drive", "WASD / Arrows"], ["Get in / out", "E"], ["Run / nitro", "Shift"], ["Drift", "Space"],
-	["Camera", "C"], ["Sound", "M"], ["Restart", "Hold R"], ["Pause", "Esc / P"],
+	["Look behind", "Hold Q"], ["Look around", "Drag mouse"], ["Camera", "C"], ["Sound", "M"], ["Restart", "Hold R"], ["Pause", "Esc / P"],
 ]
 const PAD: Array = [
 	["Walk / steer", "Left stick / D-pad"], ["Get in / out", "B / Circle"], ["Run", "RB / R1"], ["Gas", "Right trigger"], ["Brake", "Left trigger"], ["Drift", "A / Cross"],
-	["Nitro", "X / Square or RB / R1"], ["Camera", "Y / Triangle"], ["Pause", "Start / Options"],
+	["Nitro", "X / Square or RB / R1"], ["Look behind", "LB / L1"], ["Look around", "Right stick"], ["Camera", "Y / Triangle"], ["Pause", "Start / Options"],
 ]
 
 ## Asked before opening: only a run in progress can be paused.
