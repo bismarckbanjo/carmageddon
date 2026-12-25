@@ -37,8 +37,10 @@ extends Node3D
 @onready var sound_btn: Button = $HUD/TopRight/SoundBtn
 @onready var cam_btn: Button = $HUD/TopRight/CamBtn
 @onready var restart_btn: Button = $HUD/TopRight/RestartBtn
+@onready var pause_btn: Button = $HUD/TopRight/PauseBtn
 @onready var start_panel: Control = $HUD/StartOverlay
 @onready var start_btn: Button = $HUD/StartOverlay/Card/StartBtn
+@onready var start_help: Label = $HUD/StartOverlay/Card/Subtitle
 @onready var gameover_panel: Control = $HUD/GameOverOverlay
 @onready var go_title: Label = $HUD/GameOverOverlay/Card/Title
 @onready var go_summary: Label = $HUD/GameOverOverlay/Card/Summary
@@ -71,6 +73,8 @@ const GETAWAY_BONUS: float = 0.5 # Share of the score added for escaping
 const ALERT_BAD := Color(1.0, 0.35, 0.32)
 const ALERT_GOOD := Color(0.35, 1.0, 0.6)
 const TRAFFIC_MISS_POINTS: int = 60
+const RETRY_FOCUS_DELAY: float = 0.7 # So a tap of drift as you crash doesn't skip the results
+const PAD_HELP: String = "Triggers: Gas / Brake   Left stick: Steer\nA: Drift   X or RB: Nitro   Y: Camera   Start: Pause\nLose the police, then reach the getaway to escape."
 const SAVE_PATH: String = "user://save.cfg"
 const CAM_CLEARANCE: float = 0.6 # Gap kept between the camera and walls
 var cam_obstacles: Array[AABB] = []
@@ -85,6 +89,10 @@ var cam_modes := [
 var cam_mode_idx: int = 0
 
 var sound_enabled: bool = true
+var volume: float = 1.0
+var pause_menu: PauseMenu
+var using_pad: bool = false
+var keyboard_help: String = ""
 var audio: GameAudio
 var tire_marks: TireMarks
 var traffic: Traffic
@@ -136,11 +144,27 @@ func _ready() -> void:
 	tire_marks.setup(player, city_builder.sidewalks)
 	audio = GameAudio.new()
 	add_child(audio)
+	pause_menu = PauseMenu.new()
+	$HUD.add_child(pause_menu)
+	pause_menu.can_pause = func() -> bool: return game_state == "playing"
+	pause_menu.restart_wanted.connect(_start_game)
+	pause_menu.sound_toggled.connect(_toggle_sound)
+	pause_menu.volume_changed.connect(_set_volume)
+	pause_menu.volume_saved.connect(_save_volume)
+	pause_btn.pressed.connect(pause_menu.open)
+	keyboard_help = start_help.text
+	Input.joy_connection_changed.connect(func(_device: int, _connected: bool) -> void: _show_help())
+	_show_help()
 	_load_save()
 	_apply_sound()
 	_reset_entities()
+	start_btn.grab_focus()
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion and absf(event.axis_value) > 0.3:
+		using_pad = true
+	elif event is InputEventKey:
+		using_pad = false
 	if event.is_action_pressed("restart"):
 		_start_game()
 	elif event.is_action_pressed("toggle_sound"):
@@ -155,7 +179,27 @@ func _toggle_sound() -> void:
 
 func _apply_sound() -> void:
 	AudioServer.set_bus_mute(0, not sound_enabled)
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.0001)))
 	sound_btn.text = "SOUND ON" if sound_enabled else "SOUND OFF"
+	pause_menu.show_sound(sound_enabled, volume)
+
+func _set_volume(value: float) -> void:
+	volume = value
+	sound_enabled = true # Moving the slider means you want to hear it.
+	_apply_sound()
+
+func _save_volume(value: float) -> void:
+	_save_value("settings", "volume", value)
+	_save_value("settings", "sound", sound_enabled)
+
+func _show_help() -> void:
+	start_help.text = PAD_HELP if PauseMenu.has_pad() else keyboard_help
+
+func _rumble(strength: float) -> void:
+	if not using_pad:
+		return
+	for device in Input.get_connected_joypads():
+		Input.start_joy_vibration(device, strength * 0.6, strength, 0.12 + 0.2 * strength)
 
 func _switch_camera() -> void:
 	cam_mode_idx = (cam_mode_idx + 1) % cam_modes.size()
@@ -194,6 +238,7 @@ func _load_save() -> void:
 	if save.load(SAVE_PATH) == OK:
 		best_score = int(save.get_value("scores", "best", 0))
 		sound_enabled = bool(save.get_value("settings", "sound", true))
+		volume = clampf(float(save.get_value("settings", "volume", 1.0)), 0.0, 1.0)
 
 ## Keeps a new best even when the run ends early (restart or quitting mid-chase).
 func _record_best_score() -> void:
@@ -292,6 +337,7 @@ func _on_barricade_smashed() -> void:
 	combo_label.visible = true
 	combo_popup_timer = 1.45
 	cam_shake = minf(1.0, cam_shake + 0.5)
+	_rumble(0.7)
 	audio.play("barricade")
 
 func _process(delta: float) -> void:
@@ -342,9 +388,11 @@ func _physics_process(delta: float) -> void:
 func _handle_pursuit(delta: float, flat_dist: float) -> void:
 	if police.bumped:
 		cam_shake = minf(1.0, cam_shake + 0.55)
+		_rumble(0.8)
 
 	if player.last_hit_strength > 6.0:
 		cam_shake = minf(0.8, cam_shake + 0.25)
+		_rumble(clampf(player.last_hit_strength / 30.0, 0.3, 1.0))
 
 	if police.bumped:
 		bust_meter += 22.0
@@ -408,6 +456,9 @@ func _end_run(title: String, color: Color, extra: String) -> void:
 	_update_health_hud()
 	_update_escape_hud()
 	gameover_panel.visible = true
+	await get_tree().create_timer(RETRY_FOCUS_DELAY).timeout
+	if game_state == "gameover":
+		retry_btn.grab_focus()
 
 func _update_hud(dist: float) -> void:
 	var mins: int = int(elapsed) / 60

@@ -257,7 +257,7 @@ func _spawn_impact_burst(pos: Vector3, is_shatter: bool) -> void:
 	particles.global_position = Vector3(pos.x, 0.9, pos.z)
 
 	# Auto-free burst after lifetime
-	get_tree().create_timer(1.2).timeout.connect(func() -> void:
+	get_tree().create_timer(1.2, false).timeout.connect(func() -> void:
 		if is_instance_valid(particles):
 			particles.queue_free()
 	)

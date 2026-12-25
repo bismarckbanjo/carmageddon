@@ -8,12 +8,17 @@ A ready-to-open **Godot 4.x** 3D getaway chase project featuring your rigged con
 3. Let Godot auto-import the GLB assets once, then press **Play (F5)**.
 
 ## Controls
-- **WASD / Arrow Keys:** Drive & steer
-- **Space:** Handbrake drift. The back end swings out; let go to straighten up
-- **Shift:** Nitro boost (hold while accelerating)
-- **C:** Switch camera (`CHASE` / `CLOSE` / `LOW`)
-- **R:** Restart chase
-- **M** (or the **SOUND** button): Sound on / off. On by default; your choice is remembered
+| | Keyboard | Controller |
+| --- | --- | --- |
+| Drive & steer | WASD / Arrow keys | Triggers, and left stick or D-pad |
+| Drift. The back end swings out; let go to straighten up | Space | A / Cross |
+| Nitro boost (hold while accelerating) | Shift | X / Square or RB / R1 |
+| Switch camera (`CHASE` / `CLOSE` / `LOW`) | C | Y / Triangle |
+| Pause | Esc or P | Start / Options |
+| Restart chase | R | In the pause menu |
+| Sound on / off | M | In the pause menu |
+
+The pause menu (`scripts/pause_menu.gd`) also has a volume slider and quit. The game pauses by itself if its window loses focus or the controller disconnects. Triggers and stick are analog, and the controller rumbles on crashes.
 
 ## Destructible Pedestrians (`assets/pedestrians/`)
 All 8 uploaded pedestrian models are normalized to `1.78 m` tall, grounded at `Y = 0.0`, lightly decimated (~3.6K–4.8K tris each, 512 px JPEG textures), and **pre-sliced into 6 centroid-centered mesh nodes** (`Part_Head`, `Part_Torso`, `Part_Arm_L`, `Part_Arm_R`, `Part_Leg_L`, `Part_Leg_R`):
@@ -101,7 +106,7 @@ On the handbrake the nose turns first and the car's direction of travel follows,
 
 - `scripts/ped_nav.gd` — sidewalk corners linked around each block and over the crosswalks, plus the walls and lamp posts pedestrians steer around. Built from the city at startup, so new blocks or buildings are picked up automatically.
 - The chase camera slides in towards the car when a building, bus or perimeter wall is in the way (`_place_camera` in `scripts/game_manager.gd`).
-- The best score is saved to `user://save.cfg` when a run ends, restarts or the game closes. The sound setting is kept there too.
+- The best score is saved to `user://save.cfg` when a run ends, restarts or the game closes. The sound and volume settings are kept there too.
 
 ## Model Repair (`tools/`)
 Every pedestrian, building and bus model has already been repaired; don't run these on them again. For a new decimated model, run them once on the original GLB before importing:
