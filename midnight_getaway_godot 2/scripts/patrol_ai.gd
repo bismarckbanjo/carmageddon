@@ -15,8 +15,10 @@ const CORNER_BRAKING: float = 34.0
 
 var search_point: Vector3 = Vector3.INF ## Where to look when the player is out of sight.
 var responding: bool = false ## Racing to a tip-off rather than searching slowly.
+var arresting: bool = false ## The player is on foot: pull up beside them.
 var flank: float = 0.0 ## Sideways aim offset (m), so several units spread out.
 
+const ARREST_GAP: float = 4.0 ## Where it stops, in metres from the player.
 const DENT_HIT: float = 7.0
 var dents := Dents.new()
 
@@ -134,7 +136,7 @@ func step_ai(delta: float) -> float:
 	var target_pos: Vector3 = goal
 	if not searching:
 		target_pos += target_car.velocity * lead_t
-	if not searching and flank != 0.0 and dist > 12.0:
+	if not searching and not arresting and flank != 0.0 and dist > 12.0:
 		target_pos += Vector3(cos(target_car.yaw), 0.0, -sin(target_car.yaw)) * flank
 	var to_target: Vector3 = target_pos - global_position
 	var desired_yaw: float = atan2(to_target.x, to_target.z)
@@ -181,6 +183,8 @@ func step_ai(delta: float) -> float:
 	var max_cop_spd: float = 37.0 if dist > 42.0 else (33.5 if dist > 20.0 else 31.5)
 	if searching and not responding:
 		max_cop_spd = SEARCH_SPEED
+	if arresting and not searching:
+		max_cop_spd = minf(max_cop_spd, maxf(0.01, (dist - ARREST_GAP) * 1.6))
 	var braking: bool = false
 	if absf(forward_speed) > CORNER_SPEED:
 		var sharpness: float = clampf((absf(angle_diff) - 0.2) / 0.7, 0.0, 1.0)

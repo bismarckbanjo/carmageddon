@@ -47,6 +47,7 @@ var close_units: int = 0 ## Units near enough to raise the bust meter.
 var in_contact: bool = true ## Some unit can see the player, or just did.
 var hidden_time: float = 0.0 ## Seconds since contact was lost, towards the next drop.
 var peak_level: int = 0
+var on_foot: bool = false ## The player node then stands for someone walking, so nothing rams it.
 var heat: float = 0.0
 
 var traffic: Array[Vector2] = [] ## Civilian cars, shared by Traffic.
@@ -96,6 +97,7 @@ func reset() -> void:
 	for block in _roadblocks:
 		block.clear()
 	calm = true
+	on_foot = false
 	level = 0
 	bumped = false
 	close_units = 0
@@ -121,20 +123,21 @@ func report(score: float) -> void:
 		return
 	calm = false
 	level = 1
-	peak_level = 1
+	peak_level = maxi(peak_level, 1)
 	heat = 0.0
 	_last_score = score
 	_unseen_time = CONTACT_GRACE
 	_last_known = _player.global_position
-	var spot: Vector3 = _pick_spot(false)
-	if spot == Vector3.INF:
-		spot = _pick_spot(true)
-	if spot == Vector3.INF:
-		spot = pick_getaway() # Always far away
-	var unit: PatrolAI = _reserve.pop_front()
-	units.append(unit)
-	unit.visible = true
-	_place_unit(unit, spot)
+	if units.is_empty(): # Some may still be leaving after the player lost them.
+		var spot: Vector3 = _pick_spot(false)
+		if spot == Vector3.INF:
+			spot = _pick_spot(true)
+		if spot == Vector3.INF:
+			spot = pick_getaway() # Always far away
+		units.append(_reserve.pop_front())
+		units[0].visible = true
+		_place_unit(units[0], spot)
+	var unit: PatrolAI = units[0]
 	unit.search_point = _last_known
 	unit.responding = true
 	_search_time[unit] = 0.0
@@ -144,6 +147,7 @@ func report(score: float) -> void:
 ## One tick of the chase. Returns the distance to the nearest unit.
 func step(delta: float, score: float) -> float:
 	if calm:
+		_wind_down(delta)
 		return INF
 	_update_contact(delta)
 	if in_contact:
@@ -156,12 +160,54 @@ func step(delta: float, score: float) -> float:
 	_update_roadblocks(delta)
 	for unit in units:
 		_update_search(unit, delta)
+		unit.arresting = on_foot
 		unit.step_ai(delta)
 	_separate_cars(delta)
 	if in_contact:
 		for unit in units.slice(1):
 			_recall_if_lost(unit, delta)
 	return nearest_distance()
+
+
+## The player changed cars unseen, so the police are looking for the wrong one. Drops a
+## level, or calls the chase off at level 1. Returns true if it is over.
+func lose_trail() -> bool:
+	hidden_time = 0.0
+	if level > 1:
+		_drop_level()
+		return false
+	calm = true
+	level = 0
+	heat = 0.0
+	in_contact = false
+	return true
+
+
+## After the chase is called off, whoever is left drives about until out of sight.
+func _wind_down(delta: float) -> void:
+	bumped = false
+	close_units = 0
+	for block in _roadblocks:
+		if block.active and is_hidden(block.global_position):
+			block.clear()
+	if units.is_empty():
+		return
+	for i in range(units.size() - 1, -1, -1):
+		var unit: PatrolAI = units[i]
+		if is_hidden(unit.global_position):
+			_stand_down(unit)
+			continue
+		_update_search(unit, delta)
+		unit.step_ai(delta)
+	_separate_cars(delta)
+	bumped = false
+
+
+func _drop_level() -> void:
+	level -= 1
+	heat = LEVEL_SCORES[level - 1]
+	hidden_time = 0.0
+	level_dropped.emit(level)
 
 
 ## Keeps the lights flashing while nobody is driving (menu, game over).
@@ -211,10 +257,7 @@ func _update_contact(delta: float) -> void:
 		return
 	hidden_time += delta
 	if level > 1 and evade_left() <= 0.0:
-		level -= 1
-		heat = LEVEL_SCORES[level - 1]
-		hidden_time = 0.0
-		level_dropped.emit(level)
+		_drop_level()
 	elif level == 1 and hidden_time >= TIP_TIME:
 		hidden_time = 0.0
 		_last_known = _player.global_position
@@ -364,7 +407,7 @@ func _update_roadblocks(delta: float) -> void:
 		if not block.active:
 			continue
 		block.update_lights(delta)
-		if block.hit_by(_player):
+		if not on_foot and block.hit_by(_player):
 			_player.velocity *= Roadblock.SMASH_SPEED_KEPT
 			barricade_smashed.emit()
 		for unit in units:
@@ -468,7 +511,7 @@ func _separate_cars(delta: float) -> void:
 			_push_apart(units[i], units[j], 1.5, 1.5)
 	for unit in units:
 		var closing: float = (unit.velocity - _player.velocity).dot((_player.global_position - unit.global_position).normalized())
-		if _push_apart(_player, unit, 4.5, 3.0) and _bump_timer <= 0.0:
+		if not on_foot and _push_apart(_player, unit, 4.5, 3.0) and _bump_timer <= 0.0:
 			bump_speed = maxf(0.0, closing)
 			bump_from = _player.global_position.direction_to(unit.global_position)
 			unit.dent(bump_speed + 4.0, -bump_from)
@@ -477,7 +520,8 @@ func _separate_cars(delta: float) -> void:
 		if _flat_dist(unit.global_position, _player.global_position) < 8.5:
 			close_units += 1
 	# A shove can end inside a wall.
-	_player.settle()
+	if not on_foot:
+		_player.settle()
 	for unit in units:
 		unit.settle()
 

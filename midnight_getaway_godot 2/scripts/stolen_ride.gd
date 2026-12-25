@@ -16,6 +16,7 @@ const CARS: Dictionary = {
 }
 
 var kind: String = CONVERTIBLE
+var paint := Color.WHITE
 
 var _car: CarController
 var _damage: CarDamage
@@ -36,7 +37,7 @@ func setup(car: CarController, damage: CarDamage) -> void:
 ## Back to the convertible.
 func reset() -> void:
 	if _body != null:
-		_body.queue_free()
+		_body.free()
 		_body = null
 	_dents = null
 	_wheels.clear()
@@ -46,8 +47,9 @@ func reset() -> void:
 	_drive_as(CONVERTIBLE)
 
 
-## `made` comes from Traffic.copy_body().
-func wear(new_kind: String, made: Dictionary) -> void:
+## `made` comes from Traffic.copy_body(). `dents` is what save_dents() gave, for a car driven before.
+func wear(new_kind: String, new_paint: Color, made: Dictionary, dents: Array = []) -> void:
+	paint = new_paint
 	# Hidden by layer, because the body damage code switches `visible` on and off.
 	for mesh: MeshInstance3D in _car.model_root.find_children("*", "MeshInstance3D", true, false):
 		_hidden[mesh] = mesh.layers
@@ -62,7 +64,8 @@ func wear(new_kind: String, made: Dictionary) -> void:
 	for node: MeshInstance3D in _body.find_children("*", "MeshInstance3D", true, false):
 		if not node in _wheels:
 			_dents.add_mesh(node, _car.global_transform.affine_inverse() * node.global_transform)
-	_health = CarDamage.MAX_HEALTH
+	_dents.restore(dents)
+	_health = _damage.health
 	_wait = 0.0
 	_drive_as(new_kind)
 
@@ -85,6 +88,10 @@ func step(delta: float, bumped: bool, bump_speed: float, bump_from: Vector3) -> 
 		_dent(bump_speed + 4.0, bump_from)
 	elif _car.last_hit_strength > BodyDamage.MIN_HIT:
 		_dent(_car.last_hit_strength, _car.last_hit_from)
+
+
+func save_dents() -> Array:
+	return _dents.save()
 
 
 func dent_count() -> int:

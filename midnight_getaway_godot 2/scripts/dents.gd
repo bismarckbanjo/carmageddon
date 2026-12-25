@@ -101,6 +101,17 @@ func ease_out(kept: float) -> void:
 	_send(materials)
 
 
+## Copy of the dents, for restore().
+func save() -> Array:
+	return [_spots.duplicate(), _pushes.duplicate()]
+
+
+func restore(saved: Array) -> void:
+	_spots.assign(saved[0] if not saved.is_empty() else [])
+	_pushes.assign(saved[1] if not saved.is_empty() else [])
+	_send(materials)
+
+
 func count() -> int:
 	return _spots.size()
 

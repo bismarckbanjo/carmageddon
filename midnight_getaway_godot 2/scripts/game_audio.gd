@@ -83,6 +83,14 @@ func step(delta: float, car: CarController, throttle: float, police: Array[Patro
 		_step_siren(_sirens[i], police[i] if i < police.size() else null, car)
 
 
+## The player is walking: no engine, but the sirens carry on.
+func step_on_foot(delta: float, player: CarController, police: Array[PatrolAI]) -> void:
+	for key: String in _loops:
+		_fade(key, 0.0, delta, 5.0)
+	for i in _sirens.size():
+		_step_siren(_sirens[i], police[i] if i < police.size() else null, player)
+
+
 ## Fades out everything that loops, for the menus.
 func idle(delta: float) -> void:
 	for key: String in _loops:

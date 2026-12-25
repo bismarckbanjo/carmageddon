@@ -35,6 +35,7 @@ const STEAL_SPEED: float = 3.0
 
 var cars: Array[TrafficCar] = []
 var walker: Node3D = null ## The player, while on foot.
+var parked: Array[Vector3] = [] ## Cars the player has left standing about.
 var spots: Array[Vector2] = [] ## Every car's position, shared with the police.
 
 var _player: CarController
@@ -100,7 +101,8 @@ func step(delta: float, live: bool) -> void:
 				_place(car, RESPAWN_DIST, true)
 	_pile_up()
 	if live:
-		_hit_by(_player, true)
+		if walker == null:
+			_hit_by(_player, true)
 		for unit in _police.units:
 			_hit_by(unit, false)
 	# Last, so nothing above can leave a wreck inside a wall.
@@ -111,7 +113,9 @@ func step(delta: float, live: bool) -> void:
 
 
 func _share_spots() -> void:
-	spots.resize(cars.size())
+	spots.resize(cars.size() + parked.size())
+	for i in parked.size():
+		spots[cars.size() + i] = Vector2(parked[i].x, parked[i].z)
 	for i in cars.size():
 		spots[i] = Vector2(cars[i].global_position.x, cars[i].global_position.z)
 
@@ -190,6 +194,8 @@ func _look(car: TrafficCar) -> void:
 		free = minf(free, _gap_to(car, dir, unit.global_position, 1.6))
 	for block in _police.standing_roadblocks():
 		free = minf(free, _gap_to(car, dir, block, 6.0))
+	for spot in parked:
+		free = minf(free, _gap_to(car, dir, spot, 1.8))
 	for person in _peds.positions():
 		free = minf(free, _gap_to(car, dir, person, 0.4))
 	var to_player: float = _gap_to(car, dir, _where(), 1.6 if walker == null else 0.5)
@@ -198,7 +204,7 @@ func _look(car: TrafficCar) -> void:
 		by_player = true
 	car.gap = free
 
-	car.swerve_wanted = _about_to_hit(_player, car)
+	car.swerve_wanted = walker == null and _about_to_hit(_player, car) # Nobody swerves for someone on foot: they stop.
 	if (car.swerve_wanted or (by_player and car.blocked_time > 1.5)) and _flat(pos, _where()) < 30.0:
 		honk(car)
 	for unit in _police.units:
@@ -282,8 +288,8 @@ func push_out(pos: Vector3, size: float) -> Vector3:
 
 
 ## A fresh copy of a car's body, for the player to drive: { body, wheels, lights, size }.
-func copy_body(car: TrafficCar) -> Dictionary:
-	return _make_body(car.kind, car.paint)
+func copy_body(kind: String, paint: Color) -> Dictionary:
+	return _make_body(kind, paint)
 
 
 ## The stolen car is the player's now, so this one turns up somewhere else as another car.
@@ -323,6 +329,9 @@ func _is_free(car: TrafficCar, spot: Vector3) -> bool:
 			return false
 	for unit in _police.units:
 		if _flat(unit.global_position, spot) < 10.0:
+			return false
+	for left in parked:
+		if _flat(left, spot) < 9.0:
 			return false
 	for block in _police.standing_roadblocks():
 		if _flat(block, spot) < 16.0:

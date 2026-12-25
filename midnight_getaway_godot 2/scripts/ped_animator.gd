@@ -269,12 +269,19 @@ func tumble(delta: float, energy: float) -> void:
 func _ease_from_pose(blend: float) -> void:
 	if blend >= 1.0:
 		return
+	var hips: Vector3 = skeleton.get_bone_pose_position(B.HIPS)
 	for b in PedRig.BONE_COUNT:
 		skeleton.set_bone_pose_rotation(b, _tumble_from[b].slerp(skeleton.get_bone_pose_rotation(b), blend))
-	skeleton.set_bone_pose_position(B.HIPS, _tumble_from_pos.lerp(_pelvis_rest, blend))
+	skeleton.set_bone_pose_position(B.HIPS, _tumble_from_pos.lerp(hips, blend))
 
 
 # --- Driving ---------------------------------------------------------------------------
+
+## Straightens up out of the seat, `part` 0..1 of the way.
+func stand_up(delta: float, part: float) -> void:
+	locomote(delta, 0.0, 0.0, 0.0)
+	_ease_from_pose(smoothstep(0.0, 1.0, part))
+
 
 func begin_sit() -> void:
 	_time = 0.0
