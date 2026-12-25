@@ -1,0 +1,138 @@
+# Midnight Getaway v2 (Godot 4)
+
+A ready-to-open **Godot 4.x** 3D getaway chase project featuring your rigged convertible, rigged patrol car, 7 real city/bus models, and **8 pre-sliced destructible pedestrians** with Carmageddon-style shatter physics and combo scoring.
+
+## Quick Start
+1. Open **Godot 4.8**, click **Import**, and select `midnight_getaway/project.godot`.
+2. Let Godot import the assets once, then press **Play (F5)**.
+
+## Controls
+| | Keyboard | Controller |
+| --- | --- | --- |
+| On foot: walk | WASD / Arrow keys | Left stick or D-pad |
+| On foot: run | Shift | RB / R1 |
+| Get in / out of a car | E | B / Circle |
+| Drive & steer | WASD / Arrow keys | Triggers, and left stick or D-pad |
+| Drift. The back end swings out; let go to straighten up | Space | A / Cross |
+| Nitro boost (hold while accelerating) | Shift | X / Square or RB / R1 |
+| Switch camera (`CHASE` / `CLOSE` / `LOW`) | C | Y / Triangle |
+| Pause | Esc or P | Start / Options |
+| Restart | Hold R | In the pause menu |
+| Sound on / off | M | In the pause menu |
+
+The pause menu (`scripts/pause_menu.gd`) also has a volume slider and quit. The game pauses by itself if its window loses focus or the controller disconnects. Triggers and stick are analog, and the controller rumbles on crashes.
+
+## Destructible Pedestrians (`assets/pedestrians/`)
+All 8 uploaded pedestrian models are normalized to `1.78 m` tall, grounded at `Y = 0.0`, lightly decimated (~3.6K–4.8K tris each, 512 px JPEG textures), and **pre-sliced into 6 centroid-centered mesh nodes** (`Part_Head`, `Part_Torso`, `Part_Arm_L`, `Part_Arm_R`, `Part_Leg_L`, `Part_Leg_R`):
+- `ped_tram_driver.glb`
+- `ped_hyper_real.glb`
+- `ped_casual_a.glb`
+- `ped_walker.glb`
+- `ped_jacket.glb`
+- `ped_frightened.glb`
+- `ped_common.glb`
+- `ped_player.glb`
+
+At load, `scripts/ped_rig.gd` merges the slices, builds a 21-bone skeleton with smooth weights, and re-cuts the 6 debris pieces along the joints. `scripts/ped_animator.gd` animates that skeleton procedurally: a walk-to-run gait with foot IK, plus the tumble. New T-pose models (1.78 m tall, facing +Z) work without manual rigging.
+
+The 8 models have already had their surface cracks closed (see Model Repair below).
+
+- **Light bump (`< 13 m/s`):** Launches the pedestrian tumbling across the road.
+- **High-speed impact (`>= 13 m/s`):** Shatters the pedestrian into 6 independent tumbling `RigidBody3D` body parts with spin, ground bounce, burst particles, ground decal, brief arcade hitstop + camera shake, and combo scoring (`COMBO x2`, `x3`, …). Both the **player car** and **chasing patrol car** can trigger hits.
+- Detached debris parts are capped (`84`) and auto-despawned after 9 seconds to keep framerate silky smooth.
+
+## Included Vehicles & City Assets
+- `assets/vehicles/` — Full-resolution 2K rigged `convertible_rigged.glb` and `patrol_rigged.glb` with steering/spin wheel pivots, headlights, brake lights, and flashing red/blue police lightbar.
+- `assets/city/` — `empire_state.glb`, `brick_corner.glb`, `sunlit_brick.glb`, `tokyo_tower.glb`, `modern_wide.glb`, `modern_tall.glb`, and `city_bus.glb`. *(The two >45 MiB Cyber Front buildings weren't synced; if you optimize them locally, drop them into `assets/city/` and register them in `scripts/city_builder.gd`.)*
+
+### Stealing a car
+
+- A run starts on foot with no wanted level and no police. Nothing happens until you steal something, and the clock starts with the theft.
+- The convertible is parked nearby. You can also step in front of a moving car: the driver stops, and is pulled out when you get in. Buses can't be stolen.
+- The theft is reported after 20 seconds, or 3 seconds after you run someone over. Then the first patrol car heads for where you were at that moment, at wanted level 1.
+- Each kind of car has its own top speed, acceleration and toughness (`CARS` in `scripts/stolen_ride.gd`). Sports cars are quick but fragile, SUVs slow but tough. Only the convertible sheds parts; the others just dent.
+- `scripts/on_foot.gd` moves and animates the player. The timings and starting places are constants in `scripts/game_manager.gd`.
+
+### Switching cars
+
+- Slow right down and get out. The car stays where you left it, damage and all, and you can get back in. Up to four are kept; after that the oldest one out of the way is removed.
+- The chase carries on while you are on foot. A patrol car pulls up beside you, and standing near one gets you busted in a few seconds.
+- **Clean swap:** get into a different car while no police can see you and the wanted level drops by one. At level 1 they lose you completely, and the new theft gets its own 20 seconds before it is reported.
+- Going back to a car the police have already chased earns nothing.
+- Getting out, the arrest speed and the number of cars kept are constants in `scripts/game_manager.gd`; `lose_trail()` in `scripts/police_manager.gd` lowers the level.
+
+### Wanted levels
+
+`scripts/police_manager.gd` raises the wanted level as points are earned in view of the police, and drops it when they lose the player. The tuning values are constants at the top of the file.
+
+| Level | Points while seen | Patrol cars | Roadblocks at once |
+| --- | --- | --- | --- |
+| 1 | 0 | 1 | 0 |
+| 2 | 1,500 | 2 | 0 |
+| 3 | 4,000 | 3 | 1 |
+| 4 | 8,000 | 4 | 2 |
+| 5 | 14,000 | 5 | 2 |
+
+- Backup cars and roadblocks appear out of sight. A backup car that waits more than 4 seconds for a hidden spot may enter in view.
+- Roadblocks (`scripts/roadblock.gd`): the barricades can be smashed for +200 at the cost of some speed; the parked patrol cars are solid.
+
+### Escaping
+
+- Patrol cars need line of sight (60 m ahead, 20 m behind). When they lose it, they search around the last known position and slow for sharp turns, so quick changes of direction shake them off.
+- Staying hidden for 5.5 to 7.5 seconds drops the wanted level by one. At level 1, a witness gives the player away after 12 seconds.
+- Reaching level 3 opens a getaway point at the edge of town, shown by an arrow and a beam of light (`scripts/getaway_point.gd`). Reaching it unseen ends the run as an escape, with 50% added to the score.
+- Driving earns only 20% of the usual points while out of sight.
+
+### Car damage
+
+- Hard crashes, police rams and smashing barricades wear down the car's health (`scripts/car_damage.gd`). At zero the run ends as WRECKED.
+- Below 60 health the hood smokes, the car loses power, top speed and grip, and the steering wanders. Below 25 it also catches fire.
+- Two blue repair crosses are out on the roads at a time (`scripts/repair_pickups.gd`). Each restores 35 health, and a new one appears elsewhere 14 seconds later. An arrow by the speedometer points to the nearest when the car is below 60 health.
+
+### Visible damage
+- Crashes dent the bodywork and scrape the paint where the car was hit (`scripts/dents.gd`, `assets/shaders/car_body.gdshader`). Police and traffic cars dent too.
+- On your car (`scripts/body_damage.gd`), hard hits break the nearest headlight or taillight, which stops shining. Bumpers hang and spark along the road before they fall off, and mirrors and hubcaps fly off.
+- The windshield cracks below 75 health and shatters at 30. The hood scorches when the engine is close to catching fire.
+- A repair undoes part of all this, and full health makes the car look like new. It is only for show: handling still depends on health alone, though broken headlights leave the road darker.
+
+### Nitro
+
+`scripts/nitro.gd` holds the meter and its tuning values. A full tank lasts about three seconds and raises top speed by a third. Runs start with 35 of 100. It refills from:
+
+- drifting around corners (14 per second)
+- near misses with traffic (10)
+- near misses with the police (20)
+- hitting pedestrians (6, rising to 18 with a combo)
+- smashing barricades (15)
+
+### Traffic
+- 20 cars and 2 buses drive the avenues (`scripts/traffic.gd`, `scripts/traffic_car.gd`). They keep right, take turns at junctions, stop for people and roadblocks, and turn round if the road is shut.
+- Drivers pull over and honk when you bear down on them.
+- Passing a car at speed with about a metre to spare is a near miss: 60 points and some nitro.
+- A tap just stops a car. A harder hit throws it, and it can take other cars and pedestrians with it. Your car loses health and speed too, and buses are much heavier. Wrecks are cleared once they're out of sight.
+- Police steer around traffic but also crash into it.
+- Car models are from the [Cars Pack](https://quaternius.com/packs/cars.html) by Quaternius (CC0).
+
+### Drifting
+
+On the handbrake the nose turns first and the car's direction of travel follows, up to about 40 degrees behind. `DRIFT_GRIP` in `scripts/car_controller.gd` sets how far the back end swings out, and `CATCH_GRIP` how fast it straightens. Ordinary cornering doesn't slide.
+
+### Tire marks and smoke
+
+`scripts/tire_marks.gd` lays rubber behind any car that skids: the player when drifting, and the player or police when braking hard. Marks fade after about 25 seconds. The player's rear tires also smoke in a drift. How hard a car is skidding (`skid` in `scripts/car_controller.gd`) drives the marks, the smoke and the squeal together.
+
+### Sound
+
+- `scripts/game_audio.gd` plays the recordings in `assets/audio/`. The engine blends three recordings as the revs rise through the gears, and every police car carries its own siren, so you can hear where they are.
+- All the recordings are public domain (CC0). Sources are listed in `assets/audio/CREDITS.md`.
+
+### Sidewalks, camera and saving
+
+- `scripts/ped_nav.gd` — sidewalk corners linked around each block and over the crosswalks, plus the walls and lamp posts pedestrians steer around. Built from the city at startup, so new blocks or buildings are picked up automatically.
+- The chase camera slides in towards the car when a building, bus or perimeter wall is in the way (`_place_camera` in `scripts/game_manager.gd`).
+- The best score is saved to `user://save.cfg` when a run ends, restarts or the game closes. The sound and volume settings are kept there too.
+
+## Model Repair (`tools/`)
+Every pedestrian, building and bus model has already been repaired; don't run these on them again. For a new decimated model, run them once on the original GLB before importing:
+- `close_mesh_cracks.py` closes the gaps along texture seams.
+- `add_building_core.py` then adds a dark inner core to box-shaped buildings that are missing facade panels, so the sky doesn't show through. Used on all buildings except `empire_state`.
