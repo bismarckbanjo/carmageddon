@@ -18,6 +18,13 @@ class_name CarController
 
 const BOOST_ACCEL: float = 26.0
 const BOOST_SPEED: float = 12.0 ## Added to top speed.
+const DRIFT_TURN: float = 3.2 ## How fast the nose comes round on the handbrake.
+const DRIFT_SPEED_KEPT: float = 0.58 ## Share of speed left after a second of drifting, before the engine's push.
+const DRIFT_GRIP: float = 4.6 ## Lower lets the back end swing out further.
+const CATCH_GRIP: float = 6 ## How fast the slide straightens once the handbrake is off.
+const MAX_SLIDE: float = 0.9
+const BRAKE_SKID_SPEED: float = 12.0 ## Braking hard above this locks the tires.
+const BRAKE_SKID: float = 0.35
 const OVERSPEED_DECEL: float = 12.0 ## How fast extra speed bleeds off after a boost.
 
 var velocity: Vector3 = Vector3.ZERO
@@ -28,6 +35,8 @@ var chassis_pitch: float = 0.0
 var chassis_roll: float = 0.0
 var wheel_rot: float = 0.0
 var is_drifting: bool = false
+var slide: float = 0.0 ## Radians the nose points away from the direction of travel. 0 unless drifting.
+var skid: float = 0.0 ## 0 = tires gripping, 1 = sliding hard. Drives marks, smoke and squeal.
 var wear: float = 0.0 ## 0 = healthy, 1 = barely running. Set by CarDamage.
 var boosting: bool = false ## Set by Nitro.
 var _wander_time: float = 0.0
@@ -147,6 +156,8 @@ func reset_pose(pos: Vector3, new_yaw: float) -> void:
 	chassis_roll = 0.0
 	wheel_rot = 0.0
 	is_drifting = false
+	slide = 0.0
+	skid = 0.0
 	last_hit_strength = 0.0
 	_apply_rig_visuals(false)
 
@@ -158,11 +169,13 @@ func step_drive(delta: float, accel_input: float, steer_input: float, handbrake:
 		steer_input = clampf(steer_input + sin(_wander_time * 1.3) * 0.16 * wear, -1.0, 1.0)
 	is_drifting = handbrake and absf(forward_speed) > 6.0
 
-	var target_steer: float = steer_input * (0.52 if is_drifting else 0.44)
+	# In a slide the front wheels point back towards where the car is going.
+	var target_steer: float = clampf(steer_input * (0.52 if is_drifting else 0.44) - slide, -0.6, 0.6)
 	steer_angle = lerpf(steer_angle, target_steer, minf(1.0, delta * 11.0))
 
-	var fwd := Vector3(sin(yaw), 0.0, cos(yaw))
-	var right := Vector3(cos(yaw), 0.0, -sin(yaw))
+	var course: float = travel_yaw()
+	var fwd := Vector3(sin(course), 0.0, cos(course))
+	var right := Vector3(cos(course), 0.0, -sin(course))
 
 	var fwd_spd: float = velocity.dot(fwd)
 	var lat_spd: float = velocity.dot(right)
@@ -178,7 +191,7 @@ func step_drive(delta: float, accel_input: float, steer_input: float, handbrake:
 	var previous_spd: float = fwd_spd
 	fwd_spd += force * delta
 	if is_drifting:
-		fwd_spd *= pow(0.58, delta)
+		fwd_spd *= pow(DRIFT_SPEED_KEPT, delta)
 
 	var drag: float = 1.45 if absf(accel_input) < 0.01 else 0.72
 	fwd_spd *= exp(-drag * delta)
@@ -194,15 +207,28 @@ func step_drive(delta: float, accel_input: float, steer_input: float, handbrake:
 
 	var turn_dir: float = 1.0 if fwd_spd >= -0.4 else -1.0
 	var speed_factor: float = minf(1.0, absf(fwd_spd) / 9.0)
-	var turn_rate: float = steer_input * (2.55 if is_drifting else 2.05) * speed_factor * turn_dir
+	var turn_rate: float = steer_input * (DRIFT_TURN if is_drifting else 2.05) * speed_factor * turn_dir
 	yaw += turn_rate * delta
+	if is_drifting and fwd_spd > 0.0:
+		# The nose turns first and the car follows.
+		slide = clampf((slide + turn_rate * delta) * exp(-DRIFT_GRIP * delta), -MAX_SLIDE, MAX_SLIDE)
+	elif slide != 0.0:
+		slide = 0.0 if absf(slide) < 0.005 else slide * exp(-CATCH_GRIP * delta)
 
-	var n_fwd := Vector3(sin(yaw), 0.0, cos(yaw))
-	var n_right := Vector3(cos(yaw), 0.0, -sin(yaw))
+	course = travel_yaw()
+	var n_fwd := Vector3(sin(course), 0.0, cos(course))
+	var n_right := Vector3(cos(course), 0.0, -sin(course))
 	velocity = n_fwd * fwd_spd + n_right * lat_spd
 	global_position += velocity * delta
 	global_position.y = 0.0
 	forward_speed = fwd_spd
+
+	skid = 0.0
+	if is_drifting:
+		skid = 0.45 + 0.55 * absf(steer_input)
+	elif accel_input < -0.5 and fwd_spd > BRAKE_SKID_SPEED:
+		skid = BRAKE_SKID
+	skid = maxf(skid, minf(1.0, absf(slide) / 0.6))
 
 	_resolve_collisions()
 
@@ -217,6 +243,14 @@ func step_drive(delta: float, accel_input: float, steer_input: float, handbrake:
 
 	rotation = Vector3(0.0, yaw, 0.0)
 	_apply_rig_visuals(accel_input < -0.1 or is_drifting)
+
+## Which way the car is moving, as opposed to pointing.
+func travel_yaw() -> float:
+	return yaw - slide
+
+## The two back wheels, which do the skidding.
+func rear_wheels() -> Array[Node3D]:
+	return wheel_nodes.slice(2, 4)
 
 ## Moves the car out of any wall it was shoved into.
 func settle() -> void:

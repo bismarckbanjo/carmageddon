@@ -70,12 +70,8 @@ func _ready() -> void:
 ## One tick of the chase, after the cars have moved.
 func step(delta: float, car: CarController, throttle: float, police: Array[PatrolAI]) -> void:
 	_step_engine(delta, car, throttle)
-	var slip: float = absf(car.velocity.dot(car.global_transform.basis.x))
-	var skid: float = clampf((slip - 2.5) / 8.0, 0.0, 1.0)
-	if car.is_drifting:
-		skid = maxf(skid, 0.4)
-	_fade("skid", skid * 0.85, delta, 12.0)
-	_loops["skid"].pitch_scale = 0.88 + 0.2 * skid
+	_fade("skid", car.skid * 0.55, delta, 12.0)
+	_loops["skid"].pitch_scale = 0.88 + 0.2 * car.skid
 	_fade("nitro", 0.65 if car.boosting else 0.0, delta, 9.0)
 	_loops["nitro"].pitch_scale = 1.2
 

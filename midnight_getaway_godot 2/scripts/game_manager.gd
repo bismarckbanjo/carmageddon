@@ -85,6 +85,7 @@ var cam_mode_idx: int = 0
 
 var sound_enabled: bool = true
 var audio: GameAudio
+var tire_marks: TireMarks
 
 func _ready() -> void:
 	var colliders: Array[AABB] = city_builder.build_city()
@@ -122,6 +123,9 @@ func _ready() -> void:
 	start_btn.pressed.connect(_start_game)
 	retry_btn.pressed.connect(_start_game)
 
+	tire_marks = TireMarks.new()
+	add_child(tire_marks)
+	tire_marks.setup(player, city_builder.sidewalks)
 	audio = GameAudio.new()
 	add_child(audio)
 	_load_save()
@@ -154,6 +158,7 @@ func _reset_entities() -> void:
 	cop.reset_pose(Vector3(-12.0, 0.0, -30.0), PI * 0.5)
 	damage.reset()
 	nitro.reset()
+	tire_marks.reset()
 	chase_cam.fov = base_fov
 	repairs.reset(player.global_position)
 	police.reset()
@@ -306,9 +311,11 @@ func _physics_process(delta: float) -> void:
 			_update_getaway(delta)
 		_update_hud(dist)
 		audio.step(delta, player, accel, police.units)
+		tire_marks.step(delta, police.units)
 	else:
 		dist = police.idle(delta)
 		audio.idle(delta)
+		tire_marks.idle()
 
 	_update_camera(delta)
 
@@ -460,7 +467,9 @@ func _update_camera(delta: float) -> void:
 		return
 
 	var mode: Dictionary = cam_modes[cam_mode_idx]
-	var fwd := Vector3(sin(player.yaw), 0.0, cos(player.yaw))
+	# Follow the direction of travel more than the nose, so a drift is seen side-on.
+	var cam_yaw: float = player.yaw - player.slide * 0.7
+	var fwd := Vector3(sin(cam_yaw), 0.0, cos(cam_yaw))
 	var zoom: float = minf(2.6, absf(player.forward_speed) * 0.075)
 	var target_pos: Vector3 = player.global_position - fwd * (float(mode["dist"]) + zoom) + Vector3(0.0, float(mode["height"]) + zoom * 0.25, 0.0)
 	cam_pos = cam_pos.lerp(target_pos, minf(1.0, delta * 6.5))
