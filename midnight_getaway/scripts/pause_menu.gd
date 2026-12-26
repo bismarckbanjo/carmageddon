@@ -7,7 +7,8 @@ class_name PauseMenu
 signal restart_wanted
 signal sound_toggled
 signal volume_changed(value: float) ## 0..1, sent as the slider moves.
-signal volume_saved(value: float) ## Sent once when the menu closes.
+signal music_changed(value: float) ## The same, for the music slider.
+signal volume_saved ## Sent once when the menu closes, if either slider moved.
 
 const KEYS: Array = [
 	["Walk / drive", "WASD / Arrows"], ["Get in / out", "E"], ["Run / nitro", "Shift"], ["Drift", "Space"],
@@ -24,6 +25,7 @@ var can_pause: Callable = func() -> bool: return true
 var _resume: Button
 var _sound: Button
 var _slider: HSlider
+var _music: HSlider
 var _controls: GridContainer
 var _blip: AudioStreamPlayer
 var _volume_moved: bool = false
@@ -55,22 +57,8 @@ func _ready() -> void:
 	_button(card, "RESTART", _restart)
 	_sound = _button(card, "", func() -> void: sound_toggled.emit())
 
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	card.add_child(row)
-	var name_label := Label.new()
-	name_label.text = "VOLUME"
-	row.add_child(name_label)
-	_slider = HSlider.new()
-	_slider.max_value = 1.0
-	_slider.step = 0.05
-	_slider.custom_minimum_size.y = 28.0
-	_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_slider.value_changed.connect(_on_volume)
-	# The slider barely shows focus by itself.
-	_slider.focus_entered.connect(func() -> void: name_label.add_theme_color_override("font_color", Color(0.22, 0.74, 0.97)))
-	_slider.focus_exited.connect(func() -> void: name_label.remove_theme_color_override("font_color"))
-	row.add_child(_slider)
+	_slider = _add_slider(card, "VOLUME", _on_volume)
+	_music = _add_slider(card, "MUSIC", _on_music)
 
 	_button(card, "QUIT GAME", func() -> void: get_tree().quit())
 
@@ -101,9 +89,10 @@ static func has_pad() -> bool:
 	return not Input.get_connected_joypads().is_empty()
 
 
-func show_sound(enabled: bool, volume: float) -> void:
+func show_sound(enabled: bool, volume: float, music: float) -> void:
 	_sound.text = "SOUND: ON" if enabled else "SOUND: OFF"
 	_slider.set_value_no_signal(volume)
+	_music.set_value_no_signal(music)
 
 
 func open() -> void:
@@ -121,7 +110,7 @@ func close() -> void:
 	get_tree().paused = false
 	if _volume_moved:
 		_volume_moved = false
-		volume_saved.emit(_slider.value)
+		volume_saved.emit()
 
 
 func _input(event: InputEvent) -> void:
@@ -153,7 +142,7 @@ func _notification(what: int) -> void:
 
 func _exit_tree() -> void:
 	if _volume_moved: # Quit from the menu
-		volume_saved.emit(_slider.value)
+		volume_saved.emit()
 
 
 func _on_joy_changed(_device: int, connected: bool) -> void:
@@ -168,6 +157,12 @@ func _on_volume(value: float) -> void:
 	_blip.play()
 
 
+## No sample sound: the song itself is playing.
+func _on_music(value: float) -> void:
+	_volume_moved = true
+	music_changed.emit(value)
+
+
 func _restart() -> void:
 	close()
 	restart_wanted.emit()
@@ -180,6 +175,27 @@ func _button(parent: Control, text: String, action: Callable) -> Button:
 	button.pressed.connect(action)
 	parent.add_child(button)
 	return button
+
+
+func _add_slider(parent: Control, text: String, action: Callable) -> HSlider:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	parent.add_child(row)
+	var name_label := Label.new()
+	name_label.text = text
+	name_label.custom_minimum_size.x = 80.0 # So the sliders line up.
+	row.add_child(name_label)
+	var slider := HSlider.new()
+	slider.max_value = 1.0
+	slider.step = 0.05
+	slider.custom_minimum_size.y = 28.0
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.value_changed.connect(action)
+	# The slider barely shows focus by itself.
+	slider.focus_entered.connect(func() -> void: name_label.add_theme_color_override("font_color", Color(0.22, 0.74, 0.97)))
+	slider.focus_exited.connect(func() -> void: name_label.remove_theme_color_override("font_color"))
+	row.add_child(slider)
+	return slider
 
 
 ## Shows the controller layout while one is plugged in, otherwise the keyboard.

@@ -126,6 +126,8 @@ On the handbrake the nose turns first and the car's direction of travel follows,
 ### Sound
 
 - `scripts/game_audio.gd` plays the recordings in `assets/audio/`. The engine blends three recordings as the revs rise through the gears, and every police car carries its own siren, so you can hear where they are.
+- `scripts/game_music.gd` plays one looping song, muffled and quiet until the police are called. It gets clearer and louder with each wanted level, sinks when the level drops, and cuts to a rumble when you're busted or wrecked. The pause menu has its own music slider. `MOODS` at the top sets the sound of each level.
+- The music is [Space City](https://opengameart.org/content/space-city) by MintoDog.
 - All the recordings are public domain (CC0). Sources are listed in `assets/audio/CREDITS.md`.
 
 ### Sidewalks, camera and saving

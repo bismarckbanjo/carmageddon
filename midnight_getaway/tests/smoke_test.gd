@@ -28,6 +28,7 @@ func _ready() -> void:
 	await _check_stealing()
 	await _check_hits()
 	await _check_camera()
+	await _check_music()
 	await _check_game_over()
 	await _check_bot()
 	print("%s  %d of %d checks" % ["ALL PASSED" if failed == 0 else "FAILED", checks - failed, checks])
@@ -151,6 +152,31 @@ func _drag(pixels: float) -> void:
 	get_viewport().push_input(event, true) # In game pixels: there is no real window to scale from.
 
 
+func _check_music() -> void:
+	game._start_game()
+	await _wait(0.2)
+	var music: GameMusic = game.music
+	_check("the music is quiet before the police are called", music.playing and music.mood == 0)
+	game.police.report(0.0)
+	await _wait(0.1)
+	_check("it opens up with the first patrol car", music.mood == 1)
+	await _wait(3.0)
+	var before: float = music._filter.cutoff_hz
+	game.police.level = 4
+	await _wait(0.1)
+	_check("it follows the wanted level", music.mood == game.police.level and music.mood > 1)
+	await _wait(1.0)
+	_check("higher levels sound clearer", music._filter.cutoff_hz > before * 1.5)
+	game.pause_menu.open()
+	game.pause_menu._music.value = 0.5
+	await _wait(0.1)
+	var level: float = db_to_linear(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")))
+	_check("the music slider works while paused", absf(level - 0.5) < 0.01 and music.can_process())
+	game.pause_menu.close()
+	_check("the music setting is saved", SaveFile.read().get_value("settings", "music", 1.0) == 0.5)
+	_check("it leaves the main volume alone", SaveFile.read().get_value("settings", "volume", 0.0) == 1.0)
+
+
 func _check_game_over() -> void:
 	for ending: String in ["BUSTED!", "WRECKED!"]:
 		game._start_game()
@@ -165,6 +191,7 @@ func _check_game_over() -> void:
 			game.damage.hurt(1000.0)
 		await _wait(0.5)
 		_check("a run can end %s" % ending, game.game_state == "gameover" and game.hud.go_title.text == ending)
+		_check("the music cuts to a rumble", game.music.mood == GameMusic.CAUGHT)
 	game._start_game()
 	game.score = 5000.0
 	game._escape()

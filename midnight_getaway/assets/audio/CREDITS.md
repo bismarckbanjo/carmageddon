@@ -1,5 +1,11 @@
 # Sound sources
 
+## Music
+
+`space_city.ogg` is [Space City](https://opengameart.org/content/space-city) by MintoDog, from OpenGameArt, released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (public domain). It is unchanged.
+
+## Sound effects
+
 Every recording is from [Freesound](https://freesound.org) and was released by its author under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (public domain). They were taken from the [FSD50K](https://zenodo.org/records/4060432) dataset (Fonseca et al., [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), then trimmed, levelled and made to loop.
 
 | File | Original title | Author | Freesound ID |

@@ -43,6 +43,7 @@ var menu_closed: bool = false # B also closes the pause menu; that press doesn't
 var using_pad: bool = false
 var sound_enabled: bool = true
 var volume: float = 1.0
+var music_volume: float = 1.0
 
 var damage: CarDamage
 var body_damage: BodyDamage
@@ -51,6 +52,7 @@ var theft: CarTheft
 var traffic: Traffic
 var tire_marks: TireMarks
 var audio: GameAudio
+var music: GameMusic
 var pause_menu: PauseMenu
 
 func _ready() -> void:
@@ -105,6 +107,8 @@ func _ready() -> void:
 	tire_marks.setup(player, city_builder.sidewalks)
 	audio = GameAudio.new()
 	add_child(audio)
+	music = GameMusic.new()
+	add_child(music)
 	pause_menu = PauseMenu.new()
 	hud.add_child(pause_menu)
 	pause_menu.can_pause = func() -> bool: return game_state == "playing"
@@ -112,6 +116,7 @@ func _ready() -> void:
 	pause_menu.restart_wanted.connect(_start_game)
 	pause_menu.sound_toggled.connect(_toggle_sound)
 	pause_menu.volume_changed.connect(_set_volume)
+	pause_menu.music_changed.connect(_set_music)
 	pause_menu.volume_saved.connect(_save_volume)
 	hud.pause_btn.pressed.connect(pause_menu.open)
 	var hold_restart := HoldRestart.new()
@@ -124,6 +129,7 @@ func _ready() -> void:
 	best_score = int(save.get_value("scores", "best", 0))
 	sound_enabled = bool(save.get_value("settings", "sound", true))
 	volume = clampf(float(save.get_value("settings", "volume", 1.0)), 0.0, 1.0)
+	music_volume = clampf(float(save.get_value("settings", "music", 1.0)), 0.0, 1.0)
 	_apply_sound()
 	_reset_entities()
 	hud.start_btn.grab_focus()
@@ -151,16 +157,23 @@ func _toggle_sound() -> void:
 func _apply_sound() -> void:
 	AudioServer.set_bus_mute(0, not sound_enabled)
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.0001)))
+	music.set_level(music_volume)
 	hud.sound_btn.text = "SOUND ON" if sound_enabled else "SOUND OFF"
-	pause_menu.show_sound(sound_enabled, volume)
+	pause_menu.show_sound(sound_enabled, volume, music_volume)
 
 func _set_volume(value: float) -> void:
 	volume = value
 	sound_enabled = true # Moving the slider means you want to hear it.
 	_apply_sound()
 
-func _save_volume(value: float) -> void:
-	SaveFile.write("settings", "volume", value)
+func _set_music(value: float) -> void:
+	music_volume = value
+	sound_enabled = true
+	_apply_sound()
+
+func _save_volume() -> void:
+	SaveFile.write("settings", "volume", volume)
+	SaveFile.write("settings", "music", music_volume)
 	SaveFile.write("settings", "sound", sound_enabled)
 
 func _rumble(strength: float) -> void:
@@ -258,6 +271,7 @@ func _escape() -> void:
 	var bonus: int = int(score * GETAWAY_BONUS)
 	score += float(bonus)
 	_end_run("ESCAPED!", GameHud.ALERT_GOOD, "Getaway bonus +%d" % bonus)
+	music.mood = 0
 
 func _on_traffic_near_miss() -> void:
 	if game_state != "playing":
@@ -285,6 +299,8 @@ func _process(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	interact = Input.is_action_just_pressed("interact") and not menu_closed
 	menu_closed = false
+	if game_state == "playing":
+		music.mood = police.level
 	var dist: float
 	if game_state == "playing" and theft.on_foot:
 		_step_on_foot(delta)
@@ -383,6 +399,7 @@ func _trigger_game_over() -> void:
 
 func _end_run(title: String, color: Color, extra: String) -> void:
 	game_state = "gameover"
+	music.mood = GameMusic.CAUGHT
 	Engine.time_scale = 1.0
 	hitstop_timer = 0.0
 	nitro.stop()
