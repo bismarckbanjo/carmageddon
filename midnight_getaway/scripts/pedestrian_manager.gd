@@ -8,14 +8,20 @@ class_name PedestrianManager
 signal pedestrian_struck(points: int, combo: int, is_shatter: bool, by_player: bool)
 
 const PED_PATHS := [
-	"res://assets/pedestrians/ped_tram_driver.glb",
+	"res://assets/pedestrians/ped_mechanic.glb",
+	"res://assets/pedestrians/ped_farmer.glb",
+	"res://assets/pedestrians/ped_white_tee.glb",
+	"res://assets/pedestrians/ped_big_man.glb",
+	"res://assets/pedestrians/ped_orange_hoodie.glb",
+	"res://assets/pedestrians/ped_tourist.glb",
+	"res://assets/pedestrians/ped_palm_shirt.glb",
+	"res://assets/pedestrians/ped_navy_jacket.glb",
+	"res://assets/pedestrians/ped_jumper.glb",
+	"res://assets/pedestrians/ped_jeans.glb",
+	"res://assets/pedestrians/ped_biker.glb",
+	"res://assets/pedestrians/ped_skirt.glb",
 	"res://assets/pedestrians/ped_hyper_real.glb",
-	"res://assets/pedestrians/ped_casual_a.glb",
 	"res://assets/pedestrians/ped_walker.glb",
-	"res://assets/pedestrians/ped_jacket.glb",
-	"res://assets/pedestrians/ped_frightened.glb",
-	"res://assets/pedestrians/ped_common.glb",
-	"res://assets/pedestrians/ped_player.glb",
 ]
 
 const TARGET_PED_COUNT: int = 32

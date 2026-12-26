@@ -1,6 +1,6 @@
 # Midnight Getaway v2 (Godot 4)
 
-A ready-to-open **Godot 4.x** 3D getaway chase project featuring your rigged convertible, rigged patrol car, 7 real city/bus models, and **8 pre-sliced destructible pedestrians** with Carmageddon-style shatter physics and combo scoring.
+A ready-to-open **Godot 4.x** 3D getaway chase project featuring your rigged convertible, rigged patrol car, 7 real city/bus models, and **14 kinds of destructible pedestrian** with Carmageddon-style shatter physics and combo scoring.
 
 ## Quick Start
 1. Open **Godot 4.8**, click **Import**, and select `midnight_getaway/project.godot`.
@@ -25,19 +25,17 @@ A ready-to-open **Godot 4.x** 3D getaway chase project featuring your rigged con
 The pause menu (`scripts/pause_menu.gd`) also has a volume slider and quit. The game pauses by itself if its window loses focus or the controller disconnects. Triggers and stick are analog, and the controller rumbles on crashes.
 
 ## Destructible Pedestrians (`assets/pedestrians/`)
-All 8 uploaded pedestrian models are normalized to `1.78 m` tall, grounded at `Y = 0.0`, lightly decimated (~3.6K–4.8K tris each, 512 px JPEG textures), and **pre-sliced into 6 centroid-centered mesh nodes** (`Part_Head`, `Part_Torso`, `Part_Arm_L`, `Part_Arm_R`, `Part_Leg_L`, `Part_Leg_R`):
-- `ped_tram_driver.glb`
-- `ped_hyper_real.glb`
-- `ped_casual_a.glb`
-- `ped_walker.glb`
-- `ped_jacket.glb`
-- `ped_frightened.glb`
-- `ped_common.glb`
-- `ped_player.glb`
+`hero.glb` is the player on foot (25,000 triangles, 2048 px texture). The other 14 are the crowd, listed in `PED_PATHS` in `scripts/pedestrian_manager.gd`: 12 made with [Meshy](https://www.meshy.ai) (8,000 triangles, 1024 px) and two older, simpler ones, `ped_hyper_real` and `ped_walker`. All are 1.78 m tall in a T-pose, facing +Z.
 
-At load, `scripts/ped_rig.gd` merges the slices, builds a 21-bone skeleton with smooth weights, and re-cuts the 6 debris pieces along the joints. `scripts/ped_animator.gd` animates that skeleton procedurally: a walk-to-run gait with foot IK, plus the tumble. New T-pose models (1.78 m tall, facing +Z) work without manual rigging.
+To add someone, run a rigged Meshy character through `tools/prepare_person.py`, then add it to `PED_PATHS`:
 
-The 8 models have already had their surface cracks closed (see Model Repair below).
+```bash
+blender -b -P tools/prepare_person.py -- character.glb assets/pedestrians/ped_name.glb
+```
+
+Pick models whose arms start clear of the body; hands touching the hips tear.
+
+At load, `scripts/ped_rig.gd` merges each model into one mesh, builds a 21-bone skeleton with smooth weights, and re-cuts the 6 debris pieces along the joints. `scripts/ped_animator.gd` animates that skeleton procedurally: a walk-to-run gait with foot IK, plus the tumble.
 
 - **Light bump (`< 13 m/s`):** Launches the pedestrian tumbling across the road.
 - **High-speed impact (`>= 13 m/s`):** Shatters the pedestrian into 6 independent tumbling `RigidBody3D` body parts with spin, ground bounce, burst particles, ground decal, brief arcade hitstop + camera shake, and combo scoring (`COMBO x2`, `x3`, …). Both the **player car** and **chasing patrol car** can trigger hits.
@@ -139,6 +137,6 @@ On the handbrake the nose turns first and the car's direction of travel follows,
 - `scripts/save_file.gd` reads and writes the save. The best score is saved to `user://save.cfg` when a run ends, restarts or the game closes. The sound and volume settings are kept there too.
 
 ## Model Repair (`tools/`)
-Every pedestrian, building and bus model has already been repaired; don't run these on them again. For a new decimated model, run them once on the original GLB before importing:
+Every building and bus model, and the two older pedestrians, have already been repaired; don't run these on them again. New people go through `prepare_person.py` instead (see Destructible Pedestrians). For a new decimated building, run them once on the original GLB before importing:
 - `close_mesh_cracks.py` closes the gaps along texture seams.
 - `add_building_core.py` then adds a dark inner core to box-shaped buildings that are missing facade panels, so the sky doesn't show through. Used on all buildings except `empire_state`.

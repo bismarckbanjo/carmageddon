@@ -6,7 +6,7 @@ class_name OnFoot
 
 signal climbing ## At the door: whoever is inside has to go.
 
-const MODEL: String = "res://assets/pedestrians/ped_player.glb"
+const MODEL: String = "res://assets/pedestrians/hero.glb"
 const WALK_SPEED: float = 3.4
 const RUN_SPEED: float = 6.4
 const ACCEL: float = 18.0
