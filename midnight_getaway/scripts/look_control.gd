@@ -2,7 +2,7 @@ extends Node
 class_name LookControl
 
 ## Where the player wants to look: hold to look behind, drag the mouse or push the right
-## stick to look around. The camera code in game_manager.gd reads the results.
+## stick to look around. chase_camera.gd reads the results.
 
 const MOUSE_SPEED: float = 0.005 ## Radians per pixel.
 const STICK_SPEED: float = 2.8 ## Radians per second.

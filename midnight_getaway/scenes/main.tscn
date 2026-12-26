@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://scripts/game_manager.gd" id="1_gm"]
 [ext_resource type="Script" path="res://scripts/city_builder.gd" id="2_cb"]
@@ -10,6 +10,8 @@
 [ext_resource type="Script" path="res://scripts/getaway_point.gd" id="8_gp"]
 [ext_resource type="Script" path="res://scripts/pointer_arrow.gd" id="9_ga"]
 [ext_resource type="Script" path="res://scripts/repair_pickups.gd" id="10_rp"]
+[ext_resource type="Script" path="res://scripts/chase_camera.gd" id="11_cc"]
+[ext_resource type="Script" path="res://scripts/hud.gd" id="12_hd"]
 
 [sub_resource type="Environment" id="Environment_dusk"]
 background_mode = 1
@@ -72,11 +74,13 @@ script = ExtResource("8_gp")
 script = ExtResource("10_rp")
 
 [node name="ChaseCam" type="Camera3D" parent="."]
+script = ExtResource("11_cc")
 transform = Transform3D(1, 0, 0, 0, 0.965926, 0.258819, 0, -0.258819, 0.965926, 0, 7, -14)
 fov = 58.0
 far = 480.0
 
 [node name="HUD" type="CanvasLayer" parent="."]
+script = ExtResource("12_hd")
 
 [node name="TopLeft" type="PanelContainer" parent="HUD"]
 offset_left = 16.0

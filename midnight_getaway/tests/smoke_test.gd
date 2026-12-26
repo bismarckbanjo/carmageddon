@@ -77,19 +77,19 @@ func _check_restart() -> void:
 
 func _check_stealing() -> void:
 	game._start_game()
-	game.walker.place(game.PARKED_AT + Vector3(0.0, 0.0, -2.2), game.PARKED_YAW)
+	game.theft.walker.place(CarTheft.PARKED_AT + Vector3(0.0, 0.0, -2.2), CarTheft.PARKED_YAW)
 	await _wait(0.2)
-	_check("the parked car can be stolen", game.target is Dictionary)
+	_check("the parked car can be stolen", game.theft.target is Dictionary)
 	await _press(KEY_E, 0.1)
 	await _wait(2.5)
-	_check("E gets in", not game.on_foot)
+	_check("E gets in", not game.theft.on_foot)
 	await _press(KEY_W, 1.0)
 	_check("W drives", game.player.forward_speed > 3.0)
 	game.player.forward_speed = 0.0
 	game.player.velocity = Vector3.ZERO
 	await _press(KEY_E, 0.1)
 	await _wait(1.0)
-	_check("E gets out", game.on_foot and game.left_cars.size() == 1)
+	_check("E gets out", game.theft.on_foot and game.theft.left_cars.size() == 1)
 
 
 func _check_hits() -> void:
@@ -127,8 +127,8 @@ func _check_camera() -> void:
 	_drag(300.0)
 	await _wait(0.5)
 	_check("dragging right on foot turns right", ahead.cross(-cam.global_basis.z).y < -0.5)
-	game.target = game.left_cars[0]
-	game._get_in()
+	game.theft.target = game.theft.left_cars[0]
+	game.theft.get_in()
 	await _wait(3.5)
 	ahead = -cam.global_basis.z
 	_check("the view follows the car", ahead.dot(game.player.nose()) > 0.8)
@@ -154,8 +154,8 @@ func _drag(pixels: float) -> void:
 func _check_game_over() -> void:
 	for ending: String in ["BUSTED!", "WRECKED!"]:
 		game._start_game()
-		game.target = game.left_cars[0]
-		game._get_in()
+		game.theft.target = game.theft.left_cars[0]
+		game.theft.get_in()
 		await _wait(2.5)
 		if ending == "BUSTED!":
 			game.police.report(0.0)
@@ -164,7 +164,7 @@ func _check_game_over() -> void:
 		else:
 			game.damage.hurt(1000.0)
 		await _wait(0.5)
-		_check("a run can end %s" % ending, game.game_state == "gameover" and game.go_title.text == ending)
+		_check("a run can end %s" % ending, game.game_state == "gameover" and game.hud.go_title.text == ending)
 	game._start_game()
 	game.score = 5000.0
 	game._escape()
@@ -190,8 +190,8 @@ func _check_bot() -> void:
 
 func _bot_start() -> void:
 	game._start_game()
-	game.target = game.left_cars[0]
-	game._get_in()
+	game.theft.target = game.theft.left_cars[0]
+	game.theft.get_in()
 
 
 func _physics_process(delta: float) -> void:
@@ -209,7 +209,7 @@ func _physics_process(delta: float) -> void:
 	var limit: float = CityBuilder.ARENA_HALF + 0.5
 	if lost.is_empty() and not (at.is_finite() and absf(at.x) < limit and absf(at.z) < limit and absf(at.y) < 5.0):
 		lost = str(at)
-	if game.on_foot:
+	if game.theft.on_foot:
 		return
 	Input.action_press("move_forward")
 	Input.action_release("steer_left")

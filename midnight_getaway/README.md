@@ -53,7 +53,7 @@ The 8 models have already had their surface cracks closed (see Model Repair belo
 - The convertible is parked nearby. You can also step in front of a moving car: the driver stops, and is pulled out when you get in. Buses can't be stolen.
 - The theft is reported after 20 seconds, or 3 seconds after you run someone over. Then the first patrol car heads for where you were at that moment, at wanted level 1.
 - Each kind of car has its own top speed, acceleration and toughness (`CARS` in `scripts/stolen_ride.gd`). Sports cars are quick but fragile, SUVs slow but tough. Only the convertible sheds parts; the others just dent.
-- `scripts/on_foot.gd` moves and animates the player. The timings and starting places are constants in `scripts/game_manager.gd`.
+- `scripts/on_foot.gd` moves and animates the player. The starting places and reach are constants in `scripts/car_theft.gd`, which handles stealing cars, getting out and the cars left behind. The report timings are in `scripts/game_manager.gd`.
 
 ### Switching cars
 
@@ -61,7 +61,7 @@ The 8 models have already had their surface cracks closed (see Model Repair belo
 - The chase carries on while you are on foot. A patrol car pulls up beside you, and standing near one gets you busted in a few seconds.
 - **Clean swap:** get into a different car while no police can see you and the wanted level drops by one. At level 1 they lose you completely, and the new theft gets its own 20 seconds before it is reported.
 - Going back to a car the police have already chased earns nothing.
-- Getting out, the arrest speed and the number of cars kept are constants in `scripts/game_manager.gd`; `lose_trail()` in `scripts/police_manager.gd` lowers the level.
+- The speed limit for getting out and the arrest speed are constants in `scripts/game_manager.gd`, and the number of cars kept is in `scripts/car_theft.gd`; `lose_trail()` in `scripts/police_manager.gd` lowers the level.
 
 ### Wanted levels
 
@@ -131,9 +131,10 @@ On the handbrake the nose turns first and the car's direction of travel follows,
 ### Sidewalks, camera and saving
 
 - `scripts/ped_nav.gd` — sidewalk corners linked around each block and over the crosswalks, plus the walls and lamp posts pedestrians steer around. Built from the city at startup, so new blocks or buildings are picked up automatically.
-- The chase camera slides in towards the car when a building, bus or perimeter wall is in the way (`_place_camera` in `scripts/game_manager.gd`). `scripts/look_control.gd` handles looking behind and around.
+- The chase camera slides in towards the car when a building, bus or perimeter wall is in the way (`_place` in `scripts/chase_camera.gd`). `scripts/look_control.gd` handles looking behind and around.
 - `scripts/shader_warmup.gd` draws everything once behind the loading screen, so new materials don't freeze the game mid-chase. Anything created only during a run should be added to `PedestrianManager.sample_effects()` or passed in the same way.
-- The best score is saved to `user://save.cfg` when a run ends, restarts or the game closes. The sound and volume settings are kept there too.
+- `scripts/game_manager.gd` runs the game and keeps score. `scripts/hud.gd` writes everything on the screen.
+- `scripts/save_file.gd` reads and writes the save. The best score is saved to `user://save.cfg` when a run ends, restarts or the game closes. The sound and volume settings are kept there too.
 
 ## Model Repair (`tools/`)
 Every pedestrian, building and bus model has already been repaired; don't run these on them again. For a new decimated model, run them once on the original GLB before importing:
