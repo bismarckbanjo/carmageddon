@@ -1,0 +1,29 @@
+schema_version = 3
+id = "midnight-getaway"
+name = "Midnight Getaway"
+category = "games"
+description = "Steal a car and outrun the police (Godot)"
+aliases = ["carmageddon"]
+icon = "car.fill"
+
+[[command]]
+id = "play"
+name = "Play (Godot)"
+cmd = "godot --path midnight_getaway"
+detach = true
+
+[[command]]
+id = "export-mac"
+name = "Build Mac App"
+cmd = "bash export_mac.sh"
+show_output = true
+group = "maintenance"
+
+[launch]
+default_profile = "play"
+
+[[profile]]
+id = "play"
+label = "Play"
+services = []
+command = "play"

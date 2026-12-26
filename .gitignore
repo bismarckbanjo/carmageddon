@@ -1,0 +1,10 @@
+# macOS
+.DS_Store
+
+# Godot's local cache, rebuilt on import
+.godot/
+
+# Exported apps
+build/
+
+*.log
