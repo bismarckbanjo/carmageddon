@@ -74,6 +74,12 @@ func screen_angle(from: Vector3, to: Vector3) -> float:
 	return Vector2(view.x, view.z).angle_to(Vector2(way.x, way.z))
 
 
+## The way the player is going, wherever they are looking.
+func heading(on_foot: bool) -> float:
+	# In a car, the direction of travel more than the nose, so a drift is seen side-on.
+	return foot_yaw if on_foot else _player.yaw - _player.slide * 0.7
+
+
 ## Behind the menu: swings to and fro on the street side of the parked car.
 func show_menu(delta: float) -> void:
 	_orbit_time += delta * 0.28
@@ -98,8 +104,7 @@ func follow(delta: float, on_foot: bool) -> void:
 
 func _follow_car(delta: float, cut: bool) -> void:
 	var mode: Dictionary = MODES[_mode]
-	# Follow the direction of travel more than the nose, so a drift is seen side-on.
-	var cam_yaw: float = _player.yaw - _player.slide * 0.7 + look.yaw + (PI if look.behind else 0.0)
+	var cam_yaw: float = heading(false) + look.yaw + (PI if look.behind else 0.0)
 	var fwd := Vector3(sin(cam_yaw), 0.0, cos(cam_yaw))
 	var zoom: float = minf(2.6, absf(_player.forward_speed) * 0.075)
 	var back: float = float(mode["dist"]) + zoom

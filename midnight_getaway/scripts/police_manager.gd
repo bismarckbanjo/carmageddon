@@ -478,6 +478,16 @@ func standing_roadblocks() -> Array[Vector3]:
 	return spots
 
 
+## Both ends of each roadblock.
+func roadblock_lines() -> Array[PackedVector3Array]:
+	var lines: Array[PackedVector3Array] = []
+	for block in _roadblocks:
+		if block.active:
+			var across: Vector3 = block.global_basis.x * (Roadblock.CAR_OFFSET + Roadblock.CAR_BOX.x * 0.5)
+			lines.append(PackedVector3Array([block.global_position - across, block.global_position + across]))
+	return lines
+
+
 ## Patrol cars steer around everything in `cars`, which Traffic keeps up to date.
 func watch_traffic(cars: Array[Vector2]) -> void:
 	traffic = cars

@@ -81,6 +81,7 @@ At load, `scripts/ped_rig.gd` merges each model into one mesh, builds a 21-bone 
 - Patrol cars need line of sight (60 m ahead, 20 m behind). When they lose it, they search around the last known position and slow for sharp turns, so quick changes of direction shake them off.
 - Staying hidden for 5.5 to 7.5 seconds drops the wanted level by one. At level 1, a witness gives the player away after 12 seconds.
 - Reaching level 3 opens a getaway point at the edge of town, shown by an arrow and a beam of light (`scripts/getaway_point.gd`). Reaching it unseen ends the run as an escape, with 50% added to the score.
+- The minimap at the bottom right covers 90 m around you, with up as the way you're heading (`scripts/minimap.gd`). Red arrows are police and red bars are roadblocks. While you're out of sight, amber areas show what the police can see. The green dot is the getaway, blue is the nearest repair once the car needs one, and the white square is the last car you left.
 - Driving earns only 20% of the usual points while out of sight.
 
 ### Car damage

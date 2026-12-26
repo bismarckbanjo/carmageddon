@@ -28,6 +28,7 @@ func _ready() -> void:
 	await _check_stealing()
 	await _check_hits()
 	await _check_camera()
+	await _check_minimap()
 	await _check_music()
 	await _check_game_over()
 	await _check_bot()
@@ -142,6 +143,53 @@ func _check_camera() -> void:
 	_check("dragging right in the car turns right", ahead.cross(-cam.global_basis.z).y < -0.5)
 	await _wait(4.0)
 	_check("the view drifts back", ahead.dot(-cam.global_basis.z) > 0.95)
+
+
+func _check_minimap() -> void:
+	game._start_game()
+	var map: Minimap = game.hud.minimap
+	await _wait(1.0)
+	_check("the minimap is up during a run", map.visible and not map.showing_sight)
+	var fwd := Vector3(sin(game.chase_cam.foot_yaw), 0.0, cos(game.chase_cam.foot_yaw))
+	var me: Vector3 = game.theft.where()
+	_check("up on the map is ahead", map.spot(me + fwd * 50.0).distance_to(Vector2(0.0, -50.0)) < 1.0)
+	_check("right on the map is right", map.spot(me + fwd.cross(Vector3.UP) * 50.0).distance_to(Vector2(50.0, 0.0)) < 1.0)
+	_check("far things sit on the rim", absf(map.pinned(me + fwd * 200.0).length() - Minimap.RADIUS) < 0.1)
+	_key(KEY_Q, true)
+	await _wait(0.5)
+	_check("looking behind doesn't turn the map", map.spot(me + fwd * 50.0).distance_to(Vector2(0.0, -50.0)) < 1.0)
+	_key(KEY_Q, false)
+	await _wait(0.1)
+
+	game.set_physics_process(false)
+	game.police.report(0.0)
+	var unit: PatrolAI = game.police.units[0]
+	var player_was: Vector3 = game.player.global_position
+	var wrong: int = 0
+	var seen: int = 0
+	for i in 600:
+		if i % 20 == 0:
+			var road: float = CityBuilder.ROAD_CENTERS.pick_random()
+			unit.global_position = Vector3(road, 0.0, randf_range(-110.0, 110.0))
+			unit.yaw = randf_range(-PI, PI)
+		game.player.global_position = unit.global_position + Vector3(randf_range(-65.0, 65.0), 0.0, randf_range(-65.0, 65.0))
+		var shape: PackedVector2Array = map.sight_shape(unit.global_position, unit.yaw, PoliceManager.SIGHT_AHEAD, PoliceManager.SIGHT_BEHIND)
+		var at := Vector2(game.player.global_position.x, game.player.global_position.z)
+		var really: bool = game.police._player_in_sight()
+		seen += int(really)
+		wrong += int(Geometry2D.is_point_in_polygon(at, shape) != really)
+	game.player.global_position = player_was
+	game.set_physics_process(true)
+	print("minimap: %d of 600 spots seen, %d drawn wrong" % [seen, wrong])
+	_check("the amber areas match what police really see", seen > 100 and wrong <= 6)
+
+	game._start_game()
+	game.police.report(0.0)
+	await _wait(0.1)
+	game.police._unseen_time = 100.0
+	game.police.units[0].reset_pose(Vector3(90.0, 0.0, 90.0) if game.theft.where().x < 0.0 else Vector3(-90.0, 0.0, 90.0), 0.0)
+	await _wait(0.1)
+	_check("amber areas show while hidden", map.showing_sight and not game.police.in_contact)
 
 
 func _drag(pixels: float) -> void:
