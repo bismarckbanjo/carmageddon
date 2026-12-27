@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://8a4fr3bkmokx"
-path="res://.godot/imported/tokyo_tower.glb-21cb3c92d2c0bec391894bbd0a3b2021.scn"
+uid="uid://cx7ntuvx2cjw6"
+path="res://.godot/imported/parking_garage.glb-a0fa209919d8f97d69008a35ec3a74d3.scn"
 
 [deps]
 
-source_file="res://assets/city/tokyo_tower.glb"
-dest_files=["res://.godot/imported/tokyo_tower.glb-21cb3c92d2c0bec391894bbd0a3b2021.scn"]
+source_file="res://assets/city/parking_garage.glb"
+dest_files=["res://.godot/imported/parking_garage.glb-a0fa209919d8f97d69008a35ec3a74d3.scn"]
 
 [params]
 

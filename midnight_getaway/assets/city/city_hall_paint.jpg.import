@@ -2,21 +2,21 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b3ci1efa7qobc"
-path.s3tc="res://.godot/imported/modern_wide_0.jpg-54c112955041b9708015402fd95c8530.s3tc.ctex"
-path.etc2="res://.godot/imported/modern_wide_0.jpg-54c112955041b9708015402fd95c8530.etc2.ctex"
+uid="uid://dqtbo3byk2had"
+path.s3tc="res://.godot/imported/city_hall_paint.jpg-e88cc5066141b4aae5df5017d1a48d3d.s3tc.ctex"
+path.etc2="res://.godot/imported/city_hall_paint.jpg-e88cc5066141b4aae5df5017d1a48d3d.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "1d53c3b1a27d4236f1103ddfb46745e1"
+"md5": "6b3d55db9ac8c45d43c2c483044bd1a2"
 }
 
 [deps]
 
-source_file="res://assets/city/modern_wide_0.jpg"
-dest_files=["res://.godot/imported/modern_wide_0.jpg-54c112955041b9708015402fd95c8530.s3tc.ctex", "res://.godot/imported/modern_wide_0.jpg-54c112955041b9708015402fd95c8530.etc2.ctex"]
+source_file="res://assets/city/city_hall_paint.jpg"
+dest_files=["res://.godot/imported/city_hall_paint.jpg-e88cc5066141b4aae5df5017d1a48d3d.s3tc.ctex", "res://.godot/imported/city_hall_paint.jpg-e88cc5066141b4aae5df5017d1a48d3d.etc2.ctex"]
 
 [params]
 

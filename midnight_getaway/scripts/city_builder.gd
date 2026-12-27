@@ -2,7 +2,7 @@ extends Node3D
 class_name CityBuilder
 
 ## Builds the dusk/night asphalt street grid, lane markings, sidewalks,
-## streetlamps, perimeter walls, and places the 7 real uploaded building/bus GLBs
+## streetlamps, perimeter walls, and places the building and bus GLBs
 ## grounded squarely at Y = 0.0 with matching StaticBody3D + AABB collision data.
 
 const ARENA_HALF: float = 126.0
@@ -11,11 +11,14 @@ const BUS_FACING: float = PI * 0.5 ## The bus model is built along X; this turns
 const ROAD_CENTERS: Array[float] = [-90.0, -30.0, 30.0, 90.0]
 const CITY_PATHS := {
 	"empire_state": "res://assets/city/empire_state.glb",
-	"brick_corner": "res://assets/city/brick_corner.glb",
 	"sunlit_brick": "res://assets/city/sunlit_brick.glb",
-	"tokyo_tower": "res://assets/city/tokyo_tower.glb",
-	"modern_wide": "res://assets/city/modern_wide.glb",
-	"modern_tall": "res://assets/city/modern_tall.glb",
+	"tall_flats": "res://assets/city/tall_flats.glb",
+	"city_hall": "res://assets/city/city_hall.glb",
+	"cinema": "res://assets/city/cinema.glb",
+	"hotel": "res://assets/city/hotel.glb",
+	"bank": "res://assets/city/bank.glb",
+	"parking_garage": "res://assets/city/parking_garage.glb",
+	"brick_flats": "res://assets/city/brick_flats.glb",
 	"city_bus": "res://assets/city/city_bus.glb",
 }
 
@@ -199,16 +202,16 @@ func _place_buildings_and_buses() -> void:
 	# Central plaza landmark
 	_place_model("empire_state", Vector2(0, 0), 62.0, 0.0, true, 0.4)
 
-	# 8 city blocks inside the arena
+	# 8 city blocks inside the arena, fronts turned towards the middle of town
 	var inner_placements := [
-		["tokyo_tower",  Vector2(-60, -60), 44.0, 0.0],
-		["modern_wide",  Vector2(  0, -60), 34.0, 0.0],
-		["brick_corner", Vector2( 60, -60), 24.0, PI * 0.5],
-		["sunlit_brick", Vector2(-60,   0), 28.0, PI * 0.5],
-		["modern_tall",  Vector2( 60,   0), 46.0, -PI * 0.5],
-		["brick_corner", Vector2(-60,  60), 24.0, PI],
-		["tokyo_tower",  Vector2(  0,  60), 42.0, PI],
-		["sunlit_brick", Vector2( 60,  60), 26.0, PI],
+		["tall_flats",     Vector2(-60, -60), 42.0, 0.0],
+		["city_hall",      Vector2(  0, -60), 30.0, 0.0],
+		["cinema",         Vector2( 60, -60), 36.0, -PI * 0.5],
+		["sunlit_brick",   Vector2(-60,   0), 28.0, PI * 0.5],
+		["hotel",          Vector2( 60,   0), 30.0, -PI * 0.5],
+		["bank",           Vector2(-60,  60), 17.0, PI],
+		["parking_garage", Vector2(  0,  60), 27.0, PI],
+		["brick_flats",    Vector2( 60,  60), 29.0, PI],
 	]
 	for p in inner_placements:
 		_place_model(p[0], p[1], p[2], p[3], true, 0.6)
@@ -216,13 +219,13 @@ func _place_buildings_and_buses() -> void:
 	# Distant skyline horizon accents outside the barrier (no colliders needed)
 	var skyline := [
 		["empire_state", Vector2(-142, -90), 74.0, 0.2],
-		["modern_tall",  Vector2( 144, -65), 58.0, 0.0],
-		["modern_wide",  Vector2(-144,  55), 42.0, PI * 0.5],
-		["tokyo_tower",  Vector2( 144,  75), 52.0, -PI * 0.5],
-		["modern_tall",  Vector2( -60,-145), 54.0, 0.0],
+		["tall_flats",   Vector2( 144, -65), 58.0, -PI * 0.5],
+		["hotel",        Vector2(-144,  55), 42.0, PI * 0.5],
+		["sunlit_brick", Vector2( 144,  75), 52.0, 0.0],
+		["brick_flats",  Vector2( -60,-145), 44.0, 0.0],
 		["empire_state", Vector2(  65,-145), 68.0, PI * 0.5],
-		["modern_wide",  Vector2(  45, 145), 40.0, PI],
-		["tokyo_tower",  Vector2( -55, 145), 48.0, PI * 0.5],
+		["tall_flats",   Vector2(  45, 145), 54.0, PI],
+		["sunlit_brick", Vector2( -55, 145), 48.0, PI * 0.5],
 	]
 	for s in skyline:
 		_place_model(s[0], s[1], s[2], s[3], false, 0.0)

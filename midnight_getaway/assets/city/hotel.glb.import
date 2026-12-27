@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dcbontvu8356g"
-path="res://.godot/imported/modern_tall.glb-c26808157142034ddf00ad0c624c6975.scn"
+uid="uid://q6fueife3vpr"
+path="res://.godot/imported/hotel.glb-dc85e5b5b66938fe4b1151da0376d24d.scn"
 
 [deps]
 
-source_file="res://assets/city/modern_tall.glb"
-dest_files=["res://.godot/imported/modern_tall.glb-c26808157142034ddf00ad0c624c6975.scn"]
+source_file="res://assets/city/hotel.glb"
+dest_files=["res://.godot/imported/hotel.glb-dc85e5b5b66938fe4b1151da0376d24d.scn"]
 
 [params]
 

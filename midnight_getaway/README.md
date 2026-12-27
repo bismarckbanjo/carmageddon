@@ -1,6 +1,6 @@
 # Midnight Getaway v2 (Godot 4)
 
-A ready-to-open **Godot 4.x** 3D getaway chase project featuring your rigged convertible, rigged patrol car, 7 real city/bus models, and **14 kinds of destructible pedestrian** with Carmageddon-style shatter physics and combo scoring.
+A ready-to-open **Godot 4.x** 3D getaway chase project featuring your rigged convertible, rigged patrol car, 9 real buildings and a city bus, and **14 kinds of destructible pedestrian** with Carmageddon-style shatter physics and combo scoring.
 
 ## Quick Start
 1. Open **Godot 4.8**, click **Import**, and select `midnight_getaway/project.godot`.
@@ -43,7 +43,7 @@ At load, `scripts/ped_rig.gd` merges each model into one mesh, builds a 21-bone 
 
 ## Included Vehicles & City Assets
 - `assets/vehicles/` — Full-resolution 2K rigged `convertible_rigged.glb` and `patrol_rigged.glb` with steering/spin wheel pivots, headlights, brake lights, and flashing red/blue police lightbar.
-- `assets/city/` — `empire_state.glb`, `brick_corner.glb`, `sunlit_brick.glb`, `tokyo_tower.glb`, `modern_wide.glb`, `modern_tall.glb`, and `city_bus.glb`. *(The two >45 MiB Cyber Front buildings weren't synced; if you optimize them locally, drop them into `assets/city/` and register them in `scripts/city_builder.gd`.)*
+- `assets/city/` — nine buildings, one per block: `empire_state`, `sunlit_brick`, `tall_flats`, `city_hall`, `cinema`, `hotel`, `bank`, `parking_garage` and `brick_flats`, plus `city_bus`. `scripts/city_builder.gd` places them. They are solid all the way through, the parking garage included.
 
 ### Stealing a car
 
@@ -138,6 +138,14 @@ On the handbrake the nose turns first and the car's direction of travel follows,
 - `scripts/save_file.gd` reads and writes the save. The best score is saved to `user://save.cfg` when a run ends, restarts or the game closes. The sound and volume settings are kept there too.
 
 ## Model Repair (`tools/`)
-Every building and bus model, and the two older pedestrians, have already been repaired; don't run these on them again. New people go through `prepare_person.py` instead (see Destructible Pedestrians). For a new decimated building, run them once on the original GLB before importing:
+Every building and bus model, and the two older pedestrians, have already been repaired; don't run these on them again. New people go through `prepare_person.py` instead (see Destructible Pedestrians). To add a building, run the full-size Meshy model through `prepare_building.py`, then add it to `CITY_PATHS` and a block in `scripts/city_builder.gd`:
+
+```bash
+blender -b -P tools/prepare_building.py -- building.glb assets/city/name.glb
+```
+
+It cuts the model to 20,000 triangles and paints a new texture from the original, so windows and bricks stay straight. Look at the result: models made of many thin overlapping pieces crumple. After Godot imports it, set the texture's compress mode to VRAM Compressed and turn mipmaps on, like the others.
+
+The two older tools repair a building that was already cut down badly:
 - `close_mesh_cracks.py` closes the gaps along texture seams.
-- `add_building_core.py` then adds a dark inner core to box-shaped buildings that are missing facade panels, so the sky doesn't show through. Used on all buildings except `empire_state`.
+- `add_building_core.py` then adds a dark inner core to box-shaped buildings that are missing facade panels, so the sky doesn't show through. Used on `sunlit_brick`.

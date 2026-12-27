@@ -2,21 +2,21 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://daxsg3lacfkdb"
-path.s3tc="res://.godot/imported/modern_tall_0.jpg-6c0ecf7cfa7de61acf925882f01a6572.s3tc.ctex"
-path.etc2="res://.godot/imported/modern_tall_0.jpg-6c0ecf7cfa7de61acf925882f01a6572.etc2.ctex"
+uid="uid://bcfodm5dxnje1"
+path.s3tc="res://.godot/imported/brick_flats_paint.jpg-d55d0d059fdb55f45ae09fb49ca89eb7.s3tc.ctex"
+path.etc2="res://.godot/imported/brick_flats_paint.jpg-d55d0d059fdb55f45ae09fb49ca89eb7.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "77ec1a645102ecb3fa056048739c0d94"
+"md5": "2c9bde765df08b5d32f590d2d499613a"
 }
 
 [deps]
 
-source_file="res://assets/city/modern_tall_0.jpg"
-dest_files=["res://.godot/imported/modern_tall_0.jpg-6c0ecf7cfa7de61acf925882f01a6572.s3tc.ctex", "res://.godot/imported/modern_tall_0.jpg-6c0ecf7cfa7de61acf925882f01a6572.etc2.ctex"]
+source_file="res://assets/city/brick_flats_paint.jpg"
+dest_files=["res://.godot/imported/brick_flats_paint.jpg-d55d0d059fdb55f45ae09fb49ca89eb7.s3tc.ctex", "res://.godot/imported/brick_flats_paint.jpg-d55d0d059fdb55f45ae09fb49ca89eb7.etc2.ctex"]
 
 [params]
 

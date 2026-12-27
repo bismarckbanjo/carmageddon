@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://ds3x4yxnrcov5"
-path="res://.godot/imported/brick_corner.glb-a3d5d4e71355bab0fa425990bb674e6e.scn"
+uid="uid://brscdacsmuleg"
+path="res://.godot/imported/city_hall.glb-c8e1b239c7d7854eb3f4889e9deebdf8.scn"
 
 [deps]
 
-source_file="res://assets/city/brick_corner.glb"
-dest_files=["res://.godot/imported/brick_corner.glb-a3d5d4e71355bab0fa425990bb674e6e.scn"]
+source_file="res://assets/city/city_hall.glb"
+dest_files=["res://.godot/imported/city_hall.glb-c8e1b239c7d7854eb3f4889e9deebdf8.scn"]
 
 [params]
 

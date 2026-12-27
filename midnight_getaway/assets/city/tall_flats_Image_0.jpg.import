@@ -2,21 +2,21 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b73qwju4jmwd"
-path.s3tc="res://.godot/imported/brick_corner_0.jpg-6e107f7d95674c4fb216871b406bd5b8.s3tc.ctex"
-path.etc2="res://.godot/imported/brick_corner_0.jpg-6e107f7d95674c4fb216871b406bd5b8.etc2.ctex"
+uid="uid://cyd2r8xwcdrbh"
+path.s3tc="res://.godot/imported/tall_flats_Image_0.jpg-27c7401111f07fc7760629c229ab17e1.s3tc.ctex"
+path.etc2="res://.godot/imported/tall_flats_Image_0.jpg-27c7401111f07fc7760629c229ab17e1.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "d9e1f6e7f319ac5e2bead63b93231fed"
+"md5": "9fd8129d99ff55568c933e833126be32"
 }
 
 [deps]
 
-source_file="res://assets/city/brick_corner_0.jpg"
-dest_files=["res://.godot/imported/brick_corner_0.jpg-6e107f7d95674c4fb216871b406bd5b8.s3tc.ctex", "res://.godot/imported/brick_corner_0.jpg-6e107f7d95674c4fb216871b406bd5b8.etc2.ctex"]
+source_file="res://assets/city/tall_flats_Image_0.jpg"
+dest_files=["res://.godot/imported/tall_flats_Image_0.jpg-27c7401111f07fc7760629c229ab17e1.s3tc.ctex", "res://.godot/imported/tall_flats_Image_0.jpg-27c7401111f07fc7760629c229ab17e1.etc2.ctex"]
 
 [params]
 

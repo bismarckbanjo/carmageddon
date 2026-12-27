@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bbb2e4kswti2"
-path="res://.godot/imported/modern_wide.glb-a85184ccccd7f6b8ce2b61e84f24bbf9.scn"
+uid="uid://dn103wu2opmr5"
+path="res://.godot/imported/cinema.glb-82fd343ea1739d77152ad5aa5d92cb16.scn"
 
 [deps]
 
-source_file="res://assets/city/modern_wide.glb"
-dest_files=["res://.godot/imported/modern_wide.glb-a85184ccccd7f6b8ce2b61e84f24bbf9.scn"]
+source_file="res://assets/city/cinema.glb"
+dest_files=["res://.godot/imported/cinema.glb-82fd343ea1739d77152ad5aa5d92cb16.scn"]
 
 [params]
 
