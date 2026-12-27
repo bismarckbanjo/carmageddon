@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://g5p6wqga1oi8"
-path="res://.godot/imported/sunlit_brick.glb-fc8175e47ce41a03ff068be878baa9c9.scn"
+uid="uid://bsdunnaflmgtq"
+path="res://.godot/imported/high_rise.glb-f82a2d2f4e177dff5b8a951083f64630.scn"
 
 [deps]
 
-source_file="res://assets/city/sunlit_brick.glb"
-dest_files=["res://.godot/imported/sunlit_brick.glb-fc8175e47ce41a03ff068be878baa9c9.scn"]
+source_file="res://assets/city/high_rise.glb"
+dest_files=["res://.godot/imported/high_rise.glb-f82a2d2f4e177dff5b8a951083f64630.scn"]
 
 [params]
 

@@ -565,7 +565,7 @@ func _append(tool: SurfaceTool, node: MeshInstance3D, surface: int, at: Transfor
 
 
 func _load_bus() -> Dictionary:
-	return {"scene": load(CityBuilder.CITY_PATHS["city_bus"]), "size": Vector3.ZERO}
+	return {"scene": load(CityBuilder.MODELS % "city_bus"), "size": Vector3.ZERO}
 
 
 func _add_car(kind: String, color: Color) -> void:

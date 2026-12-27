@@ -9,39 +9,155 @@ const ARENA_HALF: float = 126.0
 const CURB_HEIGHT: float = 0.24
 const BUS_FACING: float = PI * 0.5 ## The bus model is built along X; this turns its front to +Z.
 const ROAD_CENTERS: Array[float] = [-90.0, -30.0, 30.0, 90.0]
-const CITY_PATHS := {
-	"empire_state": "res://assets/city/empire_state.glb",
-	"sunlit_brick": "res://assets/city/sunlit_brick.glb",
-	"tall_flats": "res://assets/city/tall_flats.glb",
-	"city_hall": "res://assets/city/city_hall.glb",
-	"cinema": "res://assets/city/cinema.glb",
-	"hotel": "res://assets/city/hotel.glb",
-	"bank": "res://assets/city/bank.glb",
-	"parking_garage": "res://assets/city/parking_garage.glb",
-	"brick_flats": "res://assets/city/brick_flats.glb",
-	"city_bus": "res://assets/city/city_bus.glb",
+const BLOCKS: Array[float] = [-60.0, 0.0, 60.0]
+const PAD: float = 34.0 ## Across the raised pavement of a block.
+const EDGE_PAD: float = 23.0 ## The blocks along the wall run from the outer road back to it.
+const EDGE_WALK: float = 5.0 ## Clear pavement in front of the buildings there.
+
+const CAR_GAP: float = 2.9 ## A car can't get into anything narrower.
+const SET_BACK: float = 2.7 ## How far behind the building line a front can be and still count as closing it.
+const BOLLARD_STEP: float = 1.9
+const BOLLARD_HEIGHT: float = 1.0
+
+const MODELS := "res://assets/city/%s.glb"
+
+# Which way a building's front looks.
+const S: float = 0.0
+const E: float = PI * 0.5
+const N: float = PI
+const W: float = -PI * 0.5
+
+## What stands on each block: [model, left, back, right, front of its plot in metres from the
+## middle of the block (X, then Z), which way it looks]. _place_in_plot() makes it fill the plot.
+const DOWNTOWN := {
+	Vector2(-60, -60): [
+		["high_rise", -13.8, -13.8, 13.8, 0.4, N],
+		["tenement", -13.8, 2.4, -3.9, 13.8, S],
+		["market", 1.0, 2.4, 13.8, 13.8, E],
+	],
+	Vector2(0, -60): [
+		["offices", -13.8, -13.8, -0.9, -4.0, N],
+		["town_station", 0.9, -13.8, 13.8, -4.0, N],
+		["city_hall", -13.8, -1.0, 13.8, 11.5, S],
+	],
+	Vector2(60, -60): [
+		["worn_flats", -13.8, -13.8, 8.0, -2.8, N],
+		["cinema", -13.8, -1.6, 1.6, 13.8, W],
+		["corner_flats", 3.4, -1.6, 13.8, 13.8, S],
+	],
+	Vector2(-60, 0): [
+		["corner_shop", -13.8, -13.8, -7.4, -4.8, N],
+		["mini_mart", -4.5, -13.8, 4.5, -4.8, N],
+		["night_shop", 5.0, -13.8, 13.8, -4.8, N],
+		["police_station", -13.8, -3.4, 13.8, 13.8, S],
+	],
+	Vector2(0, 0): [
+		["empire_state", -13.8, -13.8, 13.8, 1.0, N],
+		["clinic", -13.8, 3.0, 0.6, 13.8, S],
+		["small_clinic", 2.6, 3.0, 13.8, 13.8, S],
+	],
+	Vector2(60, 0): [
+		["hotel", -13.8, -13.8, 3.6, 13.8, W],
+		["night_shop", 5.4, -13.8, 13.8, -5.4, E],
+		["corner_shop", 5.4, -3.2, 13.8, 3.2, E],
+		["market", 5.4, 5.0, 13.8, 13.8, E],
+	],
+	Vector2(-60, 60): [
+		["bank", -13.8, -13.8, 0.6, 5.0, N],
+		["tile_offices", -13.8, 6.6, 0.6, 13.8, S],
+		["balcony_flats", 3.0, -13.8, 13.8, -0.8, E],
+		["tenement", 3.0, 0.8, 13.8, 13.8, E],
+	],
+	Vector2(0, 60): [
+		["parking_garage", -13.8, -13.8, 13.8, 3.4, N],
+		["grocery", -13.8, 5.0, -5.0, 13.8, S],
+		["mini_mart", -4.4, 5.0, 4.4, 13.8, S],
+		["small_clinic", 5.0, 5.0, 13.8, 13.8, S],
+	],
+	Vector2(60, 60): [
+		["brick_flats", -13.8, -13.8, 3.0, -0.6, N],
+		["red_flats", 4.4, -13.8, 13.8, -0.6, E],
+		["panel_flats", -13.8, 1.2, -0.6, 13.8, W],
+		["balcony_flats", 1.4, 1.2, 13.8, 13.8, S],
+	],
 }
 
-var colliders: Array[AABB] = []
-var sidewalks: Array[Rect2] = [] ## Raised pavement around each block, in XZ
+## The blocks along the wall, seen from the road with the city behind you, left to right:
+## [model, left, right]. Listed by the side of town they stand on, then by block.
+const EDGE := {
+	N: [
+		[["hospital", -16.0, 1.0], ["balcony_flats", 3.0, 16.0]],
+		[["fire_station", -16.0, 16.0]],
+		[["panel_flats", -16.0, -0.5], ["red_flats", 1.0, 16.0]],
+	],
+	E: [
+		[["corner_flats", -16.0, -4.5], ["hospital", -2.0, 16.0]],
+		[["high_rise", -16.0, 16.0]],
+		[["town_station", -16.0, 1.0], ["tenement", 3.0, 16.0]],
+	],
+	S: [
+		[["brick_towers", -16.0, 0.0], ["offices", 1.5, 16.0]],
+		[["worn_flats", -16.0, 16.0]],
+		[["gas_station", -16.0, 1.0], ["corner_flats", 4.0, 16.0]],
+	],
+	W: [
+		[["tile_offices", -16.0, 1.0], ["panel_flats", 2.0, 16.0]],
+		[["warehouse", -16.0, 0.5], ["grocery", 1.5, 16.0]],
+		[["brick_flats", -16.0, 1.0], ["red_flats", 2.0, 16.0]],
+	],
+}
+## Between those blocks, where each street meets the outer road, left to right.
+const STREET_ENDS := {
+	N: ["brick_flats", "gas_station", "worn_flats", "parking_garage"],
+	E: ["warehouse", "hotel", "brick_towers", "hospital"],
+	S: ["red_flats", "parking_garage", "town_station", "high_rise"],
+	W: ["hospital", "worn_flats", "brick_flats", "fire_station"],
+}
+const CORNERS := {
+	Vector2(-1, -1): ["hotel_tower", E],
+	Vector2(1, -1): ["brick_towers", W],
+	Vector2(1, 1): ["hotel_tower", W],
+	Vector2(-1, 1): ["offices", E],
+}
+
+## Behind the wall, along each side.
+const SKYLINE := ["brick_towers", "hotel_tower", "tall_flats", "empire_state", "high_rise", "hotel_tower", "panel_flats"]
+const SKYLINE_AT: Array[float] = [-90.0, -60.0, -30.0, 0.0, 30.0, 60.0, 90.0]
+const SKYLINE_FRONT: float = 131.0
+const SKYLINE_WIDTH: float = 29.0
+const SKYLINE_HEIGHT: float = 78.0
+
+
+var colliders: Array[AABB] = [] ## Buildings and buses
+var barriers: Array[AABB] = [] ## Rows of bollards: they stop cars, but not people or views
+var sidewalks: Array[Rect2] = [] ## Raised pavement of each block, in XZ
+var walks: Array[Rect2] = [] ## The part of each that people walk around
 var lamp_posts := PackedVector2Array()
 var _templates: Dictionary = {}
+var _sizes: Dictionary = {} ## Model -> its size as it comes, front towards +Z
 
+## Returns everything that stops a car.
 func build_city() -> Array[AABB]:
 	colliders.clear()
+	barriers.clear()
 	sidewalks.clear()
+	walks.clear()
 	lamp_posts.clear()
 	_build_ground_and_markings()
 	_build_sidewalks_and_lamps()
 	_build_perimeter_walls()
 	_load_templates()
-	_place_buildings_and_buses()
-	return colliders
+	_fill_blocks()
+	_fill_edge()
+	_close_gaps()
+	_place_skyline()
+	_park_buses()
+	return colliders + barriers
 
 func _build_ground_and_markings() -> void:
 	var ground := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(ARENA_HALF * 2.0 + 60.0, ARENA_HALF * 2.0 + 60.0)
+	plane.size = Vector2.ONE * (ARENA_HALF * 2.0 + 110.0)
 	ground.mesh = plane
 
 	var gmat := StandardMaterial3D.new()
@@ -109,51 +225,79 @@ func _build_sidewalks_and_lamps() -> void:
 	bulb_mat.emission = Color(1.0, 0.88, 0.55)
 	bulb_mat.emission_energy_multiplier = 2.6
 
-	var block_coords := [-60.0, 0.0, 60.0]
-	for bx in block_coords:
-		for bz in block_coords:
-			var is_center: bool = (bx == 0.0 and bz == 0.0)
-			var pad_size: float = 22.0 if is_center else 34.0
-			var curb := MeshInstance3D.new()
-			var cm := BoxMesh.new()
-			cm.size = Vector3(pad_size, CURB_HEIGHT, pad_size)
-			curb.mesh = cm
-			curb.position = Vector3(bx, CURB_HEIGHT * 0.5, bz)
-			curb.material_override = curb_mat
-			add_child(curb)
-			sidewalks.append(Rect2(bx - pad_size * 0.5, bz - pad_size * 0.5, pad_size, pad_size))
+	var add_block := func(pad: Rect2, lamps: Array, lights: int) -> void:
+		var curb := MeshInstance3D.new()
+		var cm := BoxMesh.new()
+		cm.size = Vector3(pad.size.x, CURB_HEIGHT, pad.size.y)
+		curb.mesh = cm
+		curb.position = Vector3(pad.get_center().x, CURB_HEIGHT * 0.5, pad.get_center().y)
+		curb.material_override = curb_mat
+		add_child(curb)
+		sidewalks.append(pad)
 
-			var lo: float = 10.2 if is_center else 16.0
-			for ox in [-lo, lo]:
-				for oz in [-lo, lo]:
-					var pole := MeshInstance3D.new()
-					var pm := CylinderMesh.new()
-					pm.top_radius = 0.14
-					pm.bottom_radius = 0.19
-					pm.height = 8.2
-					pole.mesh = pm
-					pole.position = Vector3(bx + ox, 4.1, bz + oz)
-					pole.material_override = pole_mat
-					lamp_posts.append(Vector2(bx + ox, bz + oz))
-					add_child(pole)
+		for i in lamps.size():
+			var at: Vector2 = lamps[i]
+			var pole := MeshInstance3D.new()
+			var pm := CylinderMesh.new()
+			pm.top_radius = 0.14
+			pm.bottom_radius = 0.19
+			pm.height = 8.2
+			pole.mesh = pm
+			pole.position = Vector3(at.x, 4.1, at.y)
+			pole.material_override = pole_mat
+			lamp_posts.append(at)
+			add_child(pole)
 
-					var bulb := MeshInstance3D.new()
-					var bm := SphereMesh.new()
-					bm.radius = 0.36
-					bm.height = 0.72
-					bulb.mesh = bm
-					bulb.position = Vector3(bx + ox, 8.3, bz + oz)
-					bulb.material_override = bulb_mat
-					add_child(bulb)
+			var bulb := MeshInstance3D.new()
+			var bm := SphereMesh.new()
+			bm.radius = 0.36
+			bm.height = 0.72
+			bulb.mesh = bm
+			bulb.position = Vector3(at.x, 8.3, at.y)
+			bulb.material_override = bulb_mat
+			add_child(bulb)
 
-					# Soft warm pool on inner corners to keep light count crisp
-					if (ox < 0.0 and oz < 0.0) or is_center:
-						var lamp := OmniLight3D.new()
-						lamp.position = Vector3(bx + ox, 7.8, bz + oz)
-						lamp.light_color = Color(1.0, 0.85, 0.56)
-						lamp.light_energy = 1.6
-						lamp.omni_range = 18.0
-						add_child(lamp)
+			# Only a few really give light, to keep the light count down
+			if i < lights:
+				var lamp := OmniLight3D.new()
+				lamp.position = Vector3(at.x, 7.8, at.y)
+				lamp.light_color = Color(1.0, 0.85, 0.56)
+				lamp.light_energy = 1.6
+				lamp.omni_range = 18.0
+				add_child(lamp)
+
+	for bx in BLOCKS:
+		for bz in BLOCKS:
+			var middle := Vector2(bx, bz)
+			var pad := Rect2(middle - Vector2.ONE * PAD * 0.5, Vector2.ONE * PAD)
+			var lamps: Array = [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2(1, 1)].map(
+					func(corner: Vector2) -> Vector2: return middle + corner * (PAD * 0.5 - 1.0))
+			add_block.call(pad, lamps, 4 if middle == Vector2.ZERO else 1)
+			walks.append(pad)
+
+	var front: float = ARENA_HALF - EDGE_PAD
+	for side: float in EDGE:
+		for along in BLOCKS:
+			add_block.call(_on_edge(side, along - PAD * 0.5, along + PAD * 0.5, front, ARENA_HALF),
+					[-1.0, 1.0].map(func(end: float) -> Vector2:
+						return _on_edge(side, along + end * 16.0, along + end * 16.0, front + 1.0, front + 1.0).position), 0)
+			walks.append(_on_edge(side, along - PAD * 0.5, along + PAD * 0.5, front, front + EDGE_WALK))
+		for along in ROAD_CENTERS:
+			var half: float = (60.0 - PAD) * 0.5
+			add_block.call(_on_edge(side, along - half, along + half, front, ARENA_HALF), [], 0)
+	for corner: Vector2 in CORNERS:
+		var middle: Vector2 = corner * (front + EDGE_PAD * 0.5)
+		add_block.call(Rect2(middle - Vector2.ONE * EDGE_PAD * 0.5, Vector2.ONE * EDGE_PAD), [corner * (front + 1.0)], 0)
+
+
+## A box on one side of town: from `left` to `right` as seen looking out from the middle,
+## and from `near` to `far` out from it.
+func _on_edge(side: float, left: float, right: float, near: float, far: float) -> Rect2:
+	var out := Vector2(roundf(sin(side)), roundf(cos(side)))
+	var across := Vector2(-out.y, out.x)
+	var a: Vector2 = across * left + out * near
+	var b: Vector2 = across * right + out * far
+	return Rect2(a, b - a).abs()
 
 func _build_perimeter_walls() -> void:
 	var wall_mat := StandardMaterial3D.new()
@@ -191,45 +335,141 @@ func _build_perimeter_walls() -> void:
 		add_child(si)
 
 func _load_templates() -> void:
-	for key in CITY_PATHS.keys():
-		var res := load(CITY_PATHS[key]) as PackedScene
-		if res != null:
-			_templates[key] = res
-		else:
-			push_warning("CityBuilder: Could not load %s" % CITY_PATHS[key])
+	var keys: Array = ["city_bus"]
+	for plots: Array in DOWNTOWN.values():
+		keys.append_array(plots.map(func(plot: Array) -> String: return plot[0]))
+	for blocks: Array in EDGE.values():
+		for plots: Array in blocks:
+			keys.append_array(plots.map(func(plot: Array) -> String: return plot[0]))
+	keys.append_array(CORNERS.values().map(func(plot: Array) -> String: return plot[0]))
+	for ends: Array in STREET_ENDS.values():
+		keys.append_array(ends)
+	keys.append_array(SKYLINE)
+	for key: String in keys:
+		if _templates.has(key):
+			continue
+		var res := load(MODELS % key) as PackedScene
+		if res == null:
+			push_warning("CityBuilder: Could not load %s" % key)
+			continue
+		_templates[key] = res
+		var sample := res.instantiate() as Node3D
+		add_child(sample)
+		_sizes[key] = _compute_world_aabb(sample).size
+		sample.free()
 
-func _place_buildings_and_buses() -> void:
-	# Central plaza landmark
-	_place_model("empire_state", Vector2(0, 0), 62.0, 0.0, true, 0.4)
 
-	# 8 city blocks inside the arena, fronts turned towards the middle of town
-	var inner_placements := [
-		["tall_flats",     Vector2(-60, -60), 42.0, 0.0],
-		["city_hall",      Vector2(  0, -60), 30.0, 0.0],
-		["cinema",         Vector2( 60, -60), 36.0, -PI * 0.5],
-		["sunlit_brick",   Vector2(-60,   0), 28.0, PI * 0.5],
-		["hotel",          Vector2( 60,   0), 30.0, -PI * 0.5],
-		["bank",           Vector2(-60,  60), 17.0, PI],
-		["parking_garage", Vector2(  0,  60), 27.0, PI],
-		["brick_flats",    Vector2( 60,  60), 29.0, PI],
-	]
-	for p in inner_placements:
-		_place_model(p[0], p[1], p[2], p[3], true, 0.6)
+func _fill_blocks() -> void:
+	for middle: Vector2 in DOWNTOWN:
+		for plot: Array in DOWNTOWN[middle]:
+			var from := Vector2(plot[1], plot[2])
+			_place_in_plot(plot[0], Rect2(middle + from, Vector2(plot[3], plot[4]) - from), plot[5], true)
 
-	# Distant skyline horizon accents outside the barrier (no colliders needed)
-	var skyline := [
-		["empire_state", Vector2(-142, -90), 74.0, 0.2],
-		["tall_flats",   Vector2( 144, -65), 58.0, -PI * 0.5],
-		["hotel",        Vector2(-144,  55), 42.0, PI * 0.5],
-		["sunlit_brick", Vector2( 144,  75), 52.0, 0.0],
-		["brick_flats",  Vector2( -60,-145), 44.0, 0.0],
-		["empire_state", Vector2(  65,-145), 68.0, PI * 0.5],
-		["tall_flats",   Vector2(  45, 145), 54.0, PI],
-		["sunlit_brick", Vector2( -55, 145), 48.0, PI * 0.5],
-	]
-	for s in skyline:
-		_place_model(s[0], s[1], s[2], s[3], false, 0.0)
 
+func _fill_edge() -> void:
+	var front: float = ARENA_HALF - EDGE_PAD + EDGE_WALK
+	var back: float = ARENA_HALF - 0.4
+	for side: float in EDGE:
+		for i in BLOCKS.size():
+			for plot: Array in EDGE[side][i]:
+				_place_in_plot(plot[0], _on_edge(side, BLOCKS[i] + float(plot[1]), BLOCKS[i] + float(plot[2]), front, back), side + PI, true)
+		for i in ROAD_CENTERS.size():
+			_place_in_plot(STREET_ENDS[side][i], _on_edge(side, ROAD_CENTERS[i] - 12.4, ROAD_CENTERS[i] + 12.4, front, back), side + PI, true)
+	for corner: Vector2 in CORNERS:
+		var plot := Rect2(corner * front, corner * (back - front)).abs()
+		_place_in_plot(CORNERS[corner][0], plot, CORNERS[corner][1], true)
+
+
+## Puts bollards across every opening between buildings that a car could get stuck in.
+func _close_gaps() -> void:
+	var spots: Array[Vector3] = []
+	for middle: Vector2 in DOWNTOWN:
+		var built := Rect2(middle - Vector2.ONE * 13.8, Vector2.ONE * 27.6)
+		_close_side(spots, built.position, Vector2.RIGHT, 27.6)
+		_close_side(spots, built.position + Vector2(27.6, 0.0), Vector2.DOWN, 27.6)
+		_close_side(spots, built.end, Vector2.LEFT, 27.6)
+		_close_side(spots, built.position + Vector2(0.0, 27.6), Vector2.UP, 27.6)
+	var front: float = ARENA_HALF - EDGE_PAD + EDGE_WALK
+	for side: float in EDGE:
+		var out := Vector2(roundf(sin(side)), roundf(cos(side)))
+		var across := Vector2(-out.y, out.x)
+		_close_side(spots, (out - across) * front, across, front * 2.0)
+
+	var post := CylinderMesh.new()
+	post.top_radius = 0.13
+	post.bottom_radius = 0.15
+	post.height = BOLLARD_HEIGHT
+	post.radial_segments = 10
+	post.rings = 1
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.78, 0.62, 0.2)
+	mat.roughness = 0.6
+	post.material = mat
+	var row := MultiMesh.new()
+	row.transform_format = MultiMesh.TRANSFORM_3D
+	row.mesh = post
+	row.instance_count = spots.size()
+	for i in spots.size():
+		row.set_instance_transform(i, Transform3D(Basis.IDENTITY, spots[i]))
+	var posts := MultiMeshInstance3D.new()
+	posts.multimesh = row
+	add_child(posts)
+
+
+## Closes the openings along one side of a block, walking `length` metres from `from`.
+func _close_side(spots: Array[Vector3], from: Vector2, along: Vector2, length: float) -> void:
+	const STEP: float = 0.2
+	var steps: int = roundi(length / STEP)
+	var opened: int = 0
+	for i in steps + 1:
+		if i < steps and not _built_near(from + along * (i + 0.5) * STEP, along):
+			continue
+		var wide: float = (i - opened) * STEP
+		if wide > CAR_GAP:
+			var a: Vector2 = from + along * opened * STEP
+			var b: Vector2 = from + along * i * STEP
+			var box := Rect2(a, b - a).abs().grow(0.15)
+			barriers.append(AABB(Vector3(box.position.x, 0.0, box.position.y), Vector3(box.size.x, BOLLARD_HEIGHT + CURB_HEIGHT, box.size.y)))
+			var posts: int = ceili(wide / BOLLARD_STEP)
+			for n in posts:
+				var at: Vector2 = a.lerp(b, (n + 0.5) / posts)
+				spots.append(Vector3(at.x, CURB_HEIGHT + BOLLARD_HEIGHT * 0.5, at.y))
+		opened = i + 1
+
+
+## Whether a building stands at this point of a side, or just behind it.
+func _built_near(at: Vector2, along: Vector2) -> bool:
+	var set_back: Vector2 = Vector2(absf(along.y), absf(along.x)) * SET_BACK
+	for box in colliders:
+		if Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow_individual(set_back.x, set_back.y, set_back.x, set_back.y).has_point(at):
+			return true
+	return false
+
+
+func _place_skyline() -> void:
+	var turn: int = 0
+	for side: float in EDGE:
+		for i in SKYLINE_AT.size():
+			var key: String = SKYLINE[(i + turn) % SKYLINE.size()]
+			_place_in_plot(key, _on_edge(side, SKYLINE_AT[i] - SKYLINE_WIDTH * 0.5, SKYLINE_AT[i] + SKYLINE_WIDTH * 0.5, SKYLINE_FRONT, SKYLINE_FRONT + 40.0),
+					side + PI, false, SKYLINE_HEIGHT)
+		turn += 2
+
+
+## Makes a building as big as its plot allows, up against the front of it.
+func _place_in_plot(key: String, plot: Rect2, facing: float, add_collider: bool, tallest: float = INF) -> void:
+	if not _sizes.has(key):
+		return
+	var size: Vector3 = _sizes[key]
+	var front := Vector2(roundf(sin(facing)), roundf(cos(facing)))
+	var sideways: bool = front.x != 0.0
+	var room: Vector2 = Vector2(plot.size.y, plot.size.x) if sideways else plot.size
+	var grow: float = minf(minf(room.x / size.x, room.y / size.z), tallest / size.y)
+	var spare: float = room.y - size.z * grow
+	_place_model(key, plot.get_center() + front * spare * 0.5, size.y * grow, facing, add_collider, 0.3)
+
+
+func _park_buses() -> void:
 	# Buses parked along the curb, clear of the junctions and lanes (~3.95m tall / ~11.4m long relative to ~5.2m cars)
 	var buses := [
 		[Vector2(40.2,  -8), PI],

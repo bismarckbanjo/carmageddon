@@ -4,10 +4,12 @@ Closes cracks along the texture seams before cutting the triangle count (skippin
 what tears walls open) and keeps hard edges crisp. Cutting triangles also drags the painted
 windows out of place, so the small model gets a new texture, painted from the full-size one.
 
-    blender -b -P tools/prepare_building.py -- in.glb out.glb [triangles] [texture size] [--no-figures]
+    blender -b -P tools/prepare_building.py -- in.glb out.glb [triangles] [texture size] [--no-figures] [--reskin]
 
 --no-figures removes small free-standing things at street level, such as model people.
-Always look at the result: models made of many thin overlapping pieces crumple.
+--reskin wraps the model in one closed skin first. Use it when the result comes out crumpled,
+which happens to models made of many thin overlapping pieces.
+Always look at the result.
 """
 import math
 import os
@@ -19,9 +21,11 @@ import bpy
 SHARP = math.radians(25)
 FIGURE_WIDTH = 0.05  # Shares of the building's height.
 FIGURE_TOP = 0.13
+SKIN_DETAIL = 300  # Steps along the longest side.
 
 args = sys.argv[sys.argv.index("--") + 1:]
 no_figures = "--no-figures" in args
+reskin = "--reskin" in args
 args = [a for a in args if not a.startswith("--")]
 source, target = os.path.abspath(args[0]), os.path.abspath(args[1])
 triangles = int(args[2]) if len(args) > 2 else 20000
@@ -30,7 +34,10 @@ texture = int(args[3]) if len(args) > 3 else 2048
 
 def load():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.ops.import_scene.gltf(filepath=source)
+    if source.endswith((".usdz", ".usdc")):
+        bpy.ops.wm.usd_import(filepath=source)
+    else:
+        bpy.ops.import_scene.gltf(filepath=source)
     parts = [o for o in bpy.data.objects if o.type == "MESH"]
     for item in bpy.data.objects:
         item.select_set(item in parts)
@@ -85,6 +92,14 @@ def clean(body):
 
 def count(body):
     return sum(len(p.vertices) - 2 for p in body.data.polygons)
+
+
+def wrap(body):
+    skin = body.modifiers.new("skin", "REMESH")
+    skin.mode = "VOXEL"
+    skin.voxel_size = max(body.dimensions) / SKIN_DETAIL
+    bpy.ops.object.modifier_apply(modifier="skin")
+    print("reskinned:", count(body), "triangles")
 
 
 def slim(body):
@@ -151,7 +166,7 @@ def simplify_material(material):
 
 body = load()
 original = None
-if count(body) > triangles * 2:
+if reskin or count(body) > triangles * 2:
     original = body.copy()
     original.data = body.data.copy()
     original.data.materials.clear()
@@ -160,6 +175,8 @@ if count(body) > triangles * 2:
     bpy.context.collection.objects.link(original)
     original.select_set(False)
 clean(body)
+if reskin:
+    wrap(body)
 if count(body) > triangles:
     slim(body)
 bpy.ops.object.shade_smooth()

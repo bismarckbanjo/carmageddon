@@ -24,7 +24,7 @@ const PED_PATHS := [
 	"res://assets/pedestrians/ped_walker.glb",
 ]
 
-const TARGET_PED_COUNT: int = 32
+const TARGET_PED_COUNT: int = 44
 const MAX_DEBRIS_PARTS: int = 84
 const MAX_DECALS: int = 30
 const COMBO_WINDOW: float = 3.2

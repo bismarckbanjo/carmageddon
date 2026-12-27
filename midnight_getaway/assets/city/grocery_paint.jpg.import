@@ -2,21 +2,21 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b3h6lkefyfrw7"
-path.s3tc="res://.godot/imported/sunlit_brick_0.jpg-c5219a93f8e5fa9cb799bae1620da6ad.s3tc.ctex"
-path.etc2="res://.godot/imported/sunlit_brick_0.jpg-c5219a93f8e5fa9cb799bae1620da6ad.etc2.ctex"
+uid="uid://cnw7qd2usg1l"
+path.s3tc="res://.godot/imported/grocery_paint.jpg-7f45bd08a2aa1089196ad6ddc175bf3c.s3tc.ctex"
+path.etc2="res://.godot/imported/grocery_paint.jpg-7f45bd08a2aa1089196ad6ddc175bf3c.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "d164ca9e51dc9aa63a112c680b39989d"
+"md5": "236107a1cb3eb69c1f018b4a01dc115c"
 }
 
 [deps]
 
-source_file="res://assets/city/sunlit_brick_0.jpg"
-dest_files=["res://.godot/imported/sunlit_brick_0.jpg-c5219a93f8e5fa9cb799bae1620da6ad.s3tc.ctex", "res://.godot/imported/sunlit_brick_0.jpg-c5219a93f8e5fa9cb799bae1620da6ad.etc2.ctex"]
+source_file="res://assets/city/grocery_paint.jpg"
+dest_files=["res://.godot/imported/grocery_paint.jpg-7f45bd08a2aa1089196ad6ddc175bf3c.s3tc.ctex", "res://.godot/imported/grocery_paint.jpg-7f45bd08a2aa1089196ad6ddc175bf3c.etc2.ctex"]
 
 [params]
 
