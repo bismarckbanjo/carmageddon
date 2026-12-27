@@ -50,7 +50,10 @@ At load, `scripts/ped_rig.gd` merges each model into one mesh, builds a 21-bone 
 - A run starts on foot with no wanted level and no police. Nothing happens until you steal something, and the clock starts with the theft.
 - The convertible is parked nearby. You can also step in front of a moving car: the driver stops, and is pulled out when you get in. Buses can't be stolen.
 - The theft is reported after 20 seconds, or 3 seconds after you run someone over. Then the first patrol car heads for where you were at that moment, at wanted level 1.
-- Each kind of car has its own top speed, acceleration and toughness (`CARS` in `scripts/stolen_ride.gd`). Sports cars are quick but fragile, SUVs slow but tough. Only the convertible sheds parts; the others just dent.
+- Each vehicle drives its own way: speed, pickup, brakes, steering, body roll, drifting, toughness and engine note are all in `CARS` in `scripts/stolen_ride.gd`. Sports cars are the fastest but break easily, hatchbacks turn tightest, SUVs and taxis run wide in fast corners, and the bus is slow, huge and nearly unbreakable.
+- Weight (`mass`) decides who gives way in a crash, how much a roadblock slows you and how much each police ram adds to the bust meter. SUVs and buses also spin patrol cars out (`SPIN_OUT` in `scripts/police_manager.gd`). Heavy vehicles only shrug the police off while they keep moving.
+- Get into a bus at the front. It uses several collision circles along its length (`fit` in `scripts/car_controller.gd`).
+- Only the convertible sheds parts; the others just dent.
 - `scripts/on_foot.gd` moves and animates the player. The starting places and reach are constants in `scripts/car_theft.gd`, which handles stealing cars, getting out and the cars left behind. The report timings are in `scripts/game_manager.gd`.
 
 ### Switching cars

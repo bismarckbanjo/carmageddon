@@ -5,14 +5,46 @@ class_name StolenRide
 ## player's own model; anything else is a traffic car's body worn over it.
 
 const CONVERTIBLE: String = "convertible"
-## Top speed (m/s), engine push, and how much each crash hurts.
+## What each vehicle is like. Anything left out is as on the convertible.
+## speed: top speed, m/s. accel, reverse, brake: how hard it pushes and stops. frailty: how much each crash hurts.
+## The rest are explained at the top of car_controller.gd.
 const CARS: Dictionary = {
-	"convertible": { "speed": 36.0, "accel": 30.0, "frailty": 1.0 },
-	"sports": { "speed": 39.0, "accel": 34.0, "frailty": 1.2 },
-	"sedan": { "speed": 34.0, "accel": 28.0, "frailty": 1.0 },
-	"taxi": { "speed": 34.0, "accel": 28.0, "frailty": 1.0 },
-	"hatchback": { "speed": 33.0, "accel": 32.0, "frailty": 1.1 },
-	"suv": { "speed": 33.0, "accel": 26.0, "frailty": 0.7 },
+	"convertible": {
+		"title": "CONVERTIBLE  -  BORN TO DRIFT",
+		"speed": 36.0, "accel": 30.0, "brake": 42.0, "reverse": 14.0, "frailty": 1.0, "mass": 1.0,
+		"launch": 1.0, "turn": 2.05, "lag": 0.0, "loose": 0.0, "lean": 1.0,
+		"can_drift": true, "drift_turn": 3.2, "drift_kept": 0.58, "pitch": 1.0,
+	},
+	"sports": {
+		"title": "SPORTS CAR  -  FAST BUT FRAGILE",
+		"speed": 43.0, "accel": 41.0, "brake": 50.0, "frailty": 1.5, "mass": 0.8,
+		"turn": 2.25, "lean": 0.5, "drift_turn": 3.0, "drift_kept": 0.62, "pitch": 1.22,
+	},
+	"hatchback": {
+		"title": "HATCHBACK  -  SMALL AND NIMBLE",
+		"speed": 32.0, "accel": 35.0, "brake": 45.0, "frailty": 1.3, "mass": 0.7,
+		"turn": 2.6, "lean": 1.2, "drift_turn": 3.4, "drift_kept": 0.5, "pitch": 1.12,
+	},
+	"sedan": {
+		"title": "SEDAN  -  STEADY",
+		"speed": 35.0, "accel": 28.0,
+		"turn": 1.95, "lag": 0.04, "drift_turn": 2.5, "drift_kept": 0.55, "pitch": 0.93,
+	},
+	"taxi": {
+		"title": "TAXI  -  QUICK OFF THE LINE",
+		"speed": 33.0, "accel": 34.0, "brake": 38.0, "frailty": 0.8, "mass": 1.15,
+		"turn": 1.95, "lag": 0.09, "loose": 0.35, "lean": 1.9, "drift_turn": 2.7, "drift_kept": 0.54, "pitch": 0.88,
+	},
+	"suv": {
+		"title": "SUV  -  HEAVY AND TOUGH",
+		"speed": 31.0, "accel": 25.0, "brake": 28.0, "reverse": 12.0, "frailty": 0.6, "mass": 1.5, "launch": 0.6,
+		"turn": 1.7, "lag": 0.14, "loose": 0.75, "lean": 2.0, "drift_turn": 2.4, "drift_kept": 0.48, "pitch": 0.8,
+	},
+	"bus": {
+		"title": "BUS  -  NOTHING STOPS IT",
+		"speed": 24.0, "accel": 19.0, "brake": 10.0, "reverse": 8.0, "frailty": 0.25, "mass": 4.0, "launch": 0.3,
+		"turn": 1.15, "lag": 0.35, "loose": 0.3, "lean": 1.1, "can_drift": false, "pitch": 0.58,
+	},
 }
 
 var kind: String = CONVERTIBLE
@@ -44,6 +76,7 @@ func reset() -> void:
 	for mesh: MeshInstance3D in _hidden:
 		mesh.layers = _hidden[mesh]
 	_hidden.clear()
+	_car.fit(BodyDamage.HALF)
 	_drive_as(CONVERTIBLE)
 
 
@@ -67,7 +100,17 @@ func wear(new_kind: String, new_paint: Color, made: Dictionary, dents: Array = [
 	_dents.restore(dents)
 	_health = _damage.health
 	_wait = 0.0
+	_car.fit(_half)
 	_drive_as(new_kind)
+
+
+func title() -> String:
+	return CARS[kind]["title"]
+
+
+## Half its width and length.
+func half_size() -> Vector2:
+	return BodyDamage.HALF if is_convertible() else _half
 
 
 func is_convertible() -> bool:
@@ -105,7 +148,20 @@ func _dent(speed: float, from: Vector3) -> void:
 
 func _drive_as(new_kind: String) -> void:
 	kind = new_kind
-	var car: Dictionary = CARS[kind]
+	var car: Dictionary = CARS[CONVERTIBLE].merged(CARS[kind], true)
 	_car.max_speed = car["speed"]
 	_car.engine_accel = car["accel"]
+	_car.brake_decel = car["brake"]
+	_car.reverse_speed = car["reverse"]
+	_car.mass = car["mass"]
+	_car.launch = car["launch"]
+	_car.turn = car["turn"]
+	_car.lag = car["lag"]
+	_car.loose = car["loose"]
+	_car.lean = car["lean"]
+	_car.can_drift = car["can_drift"]
+	_car.drift_turn = car["drift_turn"]
+	_car.drift_kept = car["drift_kept"]
+	_car.engine_pitch = car["pitch"]
+	_damage.move_hood(_car.extra_length)
 	_damage.frailty = car["frailty"]

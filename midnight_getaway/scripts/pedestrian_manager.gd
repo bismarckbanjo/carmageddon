@@ -146,7 +146,7 @@ func _physics_process(delta: float) -> void:
 	# Collect active car positions
 	var car_positions: Array[Vector3] = []
 	if player_car != null:
-		car_positions.append(player_car.global_position)
+		car_positions.append(player_car.global_position + player_car.nose() * player_car.extra_length)
 	for cop in cop_cars:
 		car_positions.append(cop.global_position)
 
@@ -166,9 +166,10 @@ func _physics_process(delta: float) -> void:
 		if ped.state == Pedestrian.State.STROLLING or ped.state == Pedestrian.State.FLEEING:
 			var hit: bool = false
 			if player_car != null:
-				var dp: float = Vector2(ped.global_position.x - player_car.global_position.x, ped.global_position.z - player_car.global_position.z).length()
+				var near: Vector3 = player_car.near_point(ped.global_position)
+				var dp: float = Vector2(ped.global_position.x - near.x, ped.global_position.z - near.z).length()
 				if dp < HIT_RADIUS and player_car.velocity.length() > HARMLESS_SPEED:
-					hit = ped.hit_by_car(player_car.global_position, player_car.velocity, true)
+					hit = ped.hit_by_car(near, player_car.velocity, true)
 			for cop in cop_cars:
 				if hit:
 					break

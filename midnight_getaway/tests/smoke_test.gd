@@ -32,6 +32,7 @@ func _ready() -> void:
 	await _check_music()
 	await _check_game_over()
 	await _check_bot()
+	await _check_vehicles()
 	print("%s  %d of %d checks" % ["ALL PASSED" if failed == 0 else "FAILED", checks - failed, checks])
 	get_tree().quit(1 if failed > 0 else 0)
 
@@ -302,3 +303,59 @@ func _blocked(turn: float) -> bool:
 		if box.grow(2.2).has_point(ahead + Vector3.UP * 0.5):
 			return true
 	return false
+
+
+## Steals one of each and compares them.
+func _check_vehicles() -> void:
+	for action: String in ["move_forward", "steer_left", "steer_right"]:
+		Input.action_release(action)
+	var speeds: Dictionary = {}
+	var shoves: Dictionary = {}
+	var missed: Array[String] = []
+	for kind: String in StolenRide.CARS:
+		game._start_game()
+		if kind == StolenRide.CONVERTIBLE:
+			game.theft.target = game.theft.left_cars[0]
+			game.theft.get_in()
+		else:
+			var car: TrafficCar = game.traffic.cars.filter(func(c: TrafficCar) -> bool: return c.kind == kind)[0]
+			var door: float = car.half_length - CarTheft.BUS_NOSE if kind == "bus" else 0.0
+			game.theft.walker.place(car.global_position + car.forward() * door + TrafficCar.right_of(car.forward()) * (car.radius + 0.9), car.yaw)
+			car.hold()
+			await _wait(0.1)
+			await _press(KEY_E, 0.1)
+		await _wait(2.5)
+		if game.theft.on_foot or game.theft.ride.kind != kind:
+			missed.append(kind)
+			continue
+		var player: CarController = game.player
+		game.set_physics_process(false)
+		var walls: Array[AABB] = player.colliders
+		player.colliders = []
+		player.arena_half = 100000.0
+		player.reset_pose(Vector3.ZERO, 0.0)
+		for i in 900:
+			player.step_drive(1.0 / 60.0, 1.0, 0.0, false)
+		speeds[kind] = player.forward_speed
+		player.colliders = walls
+		player.arena_half = CityBuilder.ARENA_HALF
+		# Into the back of a sedan.
+		var sedan: TrafficCar = game.traffic.cars.filter(func(c: TrafficCar) -> bool: return c.kind == "sedan")[0]
+		sedan.place(Vector2i(1, 1), Vector2i(1, 2), Vector2i(1, 3), 0.5)
+		sedan.velocity = Vector3.ZERO
+		player.reset_pose(sedan.global_position - Vector3(0.0, 0.0, player.hit_circles[-1] + player.hit_radius + sedan.half_length - 0.2), 0.0)
+		player.velocity = Vector3(0.0, 0.0, 20.0)
+		game.traffic._hit_by(player, true)
+		shoves[kind] = player.velocity.z
+		game.set_physics_process(true)
+		if kind == "bus":
+			player.velocity = Vector3.ZERO
+			player.forward_speed = 0.0
+			await _press(KEY_E, 0.1)
+			await _wait(1.0)
+			_check("the bus can be left and got back into", game.theft.on_foot and game.theft.target is Dictionary and game.theft.target["kind"] == "bus")
+	_check("every kind of vehicle can be stolen %s" % ", ".join(missed), missed.is_empty())
+	_check("the sports car is the fastest and the bus the slowest", speeds.values().max() == speeds["sports"] and speeds.values().min() == speeds["bus"])
+	_check("the bus loses least in a crash and the hatchback most", shoves.values().max() == shoves["bus"] and shoves.values().min() == shoves["hatchback"])
+	game._start_game()
+	_check("the convertible is itself again after a bus", game.player.extra_length == 0.0 and game.player.mass == 1.0 and game.player.wall_circles.size() == 1)

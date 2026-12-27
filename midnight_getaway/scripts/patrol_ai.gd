@@ -10,12 +10,15 @@ var siren_timer: float = 0.0
 var stuck_timer: float = 0.0
 var recover_timer: float = 0.0
 const SEARCH_SPEED: float = 25.0
+const SPUN_SPEED: float = 1.8 ## Radians per second while spinning out.
 const CORNER_SPEED: float = 11.0 ## Units slow to this in sharp turns, so good cornering loses them.
 const CORNER_BRAKING: float = 34.0
 
 var search_point: Vector3 = Vector3.INF ## Where to look when the player is out of sight.
 var responding: bool = false ## Racing to a tip-off rather than searching slowly.
 var arresting: bool = false ## The player is on foot: pull up beside them.
+var spun_out: float = 0.0 ## Seconds left of spinning after something heavy hit it.
+var spin_way: float = 1.0
 var flank: float = 0.0 ## Sideways aim offset (m), so several units spread out.
 
 const ROUTE_INTERVAL: float = 0.25
@@ -46,7 +49,14 @@ func _ready() -> void:
 
 func reset_pose(pos: Vector3, new_yaw: float) -> void:
 	super.reset_pose(pos, new_yaw)
+	spun_out = 0.0
 	dents.ease_out(0.0)
+
+## Hit by something much heavier: out of the chase for a moment. `away` is the way it was pushed.
+func spin_out(seconds: float, away: Vector3) -> void:
+	if spun_out <= 0.0:
+		spin_way = 1.0 if nose().cross(away).y >= 0.0 else -1.0
+	spun_out = maxf(spun_out, seconds)
 
 ## Dents the bodywork. `from` points out of the car towards whatever it hit.
 func dent(speed: float, from: Vector3) -> void:
@@ -162,6 +172,16 @@ func step_ai(delta: float) -> float:
 	if target_car == null:
 		update_lightbar(delta, 30.0)
 		return 30.0
+
+	if spun_out > 0.0:
+		spun_out -= delta
+		var spin: float = spin_way * SPUN_SPEED * minf(1.0, maxf(0.0, spun_out)) * delta
+		yaw += spin
+		slide += spin # It keeps going the way it was going.
+		step_drive(delta, 0.0, 0.0, true)
+		skid = 0.7 if absf(forward_speed) > 2.0 else 0.0
+		update_lightbar(delta, 30.0)
+		return Vector2(global_position.x - target_car.global_position.x, global_position.z - target_car.global_position.z).length()
 
 	var searching: bool = search_point != Vector3.INF
 	var goal: Vector3 = search_point if searching else target_car.global_position

@@ -15,6 +15,8 @@ const PARKED_CIRCLES: Array[float] = [-1.6, 0.0, 1.6]
 const PARKED_RADIUS: float = 1.05
 const CONVERTIBLE_SEAT := Vector3(0.41, 0.66, -0.1) ## The driver's hips
 const CAR_SEAT := Vector3(0.38, 0.6, 0.0)
+const BUS_SEAT := Vector3(0.6, 1.1, 0.0) ## The bus driver sits this far up, right behind the front.
+const BUS_NOSE: float = 1.6
 
 var on_foot: bool = true
 var walker: OnFoot
@@ -99,17 +101,25 @@ func step(delta: float, view_yaw: float, running: bool, interact: bool) -> void:
 func get_in() -> void:
 	getting_in = true
 	if target is TrafficCar:
-		walker.get_in(_car_transform(target.global_position, target.yaw), target.radius, CAR_SEAT)
+		walker.get_in(_car_transform(target.global_position, target.yaw), target.radius, _seat_in(target.kind, target.half_length))
 	else:
-		walker.get_in(target["at"], PARKED_RADIUS, CONVERTIBLE_SEAT if target["kind"] == StolenRide.CONVERTIBLE else CAR_SEAT)
+		walker.get_in(target["at"], target["radius"], _seat_in(target["kind"], target["half"].y))
+
+
+## Where the driver of a `kind` sits. `half_length` is only needed for a bus.
+func _seat_in(kind: String, half_length: float) -> Vector3:
+	if kind == "bus":
+		return BUS_SEAT + Vector3(0.0, 0.0, half_length - BUS_NOSE)
+	return CONVERTIBLE_SEAT if kind == StolenRide.CONVERTIBLE else CAR_SEAT
 
 
 ## Returns the way the car faces.
 func get_out() -> float:
 	var at: Transform3D = _car_transform(_player.global_position, _player.yaw)
+	var width: float = _player.hit_radius
 	walker.reparent(self) # So it isn't copied along with the car.
 	_leave_car()
-	walker.get_out(self, at, PARKED_RADIUS, _clear_of_cars)
+	walker.get_out(self, at, width, _clear_of_cars)
 	_walk_player()
 	return at.basis.get_euler().y
 
@@ -161,7 +171,8 @@ func _on_climbing() -> void:
 	var left: Vector3 = -TrafficCar.right_of(car.forward())
 	if (walker.global_position - car.global_position).dot(left) > 0.0:
 		left = -left
-	_peds.eject_driver(car.global_position + left * (car.radius + 0.9), left)
+	var door: Vector3 = car.forward() * (car.half_length - BUS_NOSE if car.kind == "bus" else 0.0)
+	_peds.eject_driver(car.global_position + door + left * (car.radius + 0.9), left)
 	_traffic.honk(car)
 
 
@@ -180,7 +191,9 @@ func _find_target() -> void:
 	var best: float = STEAL_REACH
 	for car in left_cars:
 		var local: Vector3 = car["at"].affine_inverse() * walker.global_position
-		var gap: float = Vector2(maxf(0.0, absf(local.x) - BodyDamage.HALF.x), maxf(0.0, absf(local.z) - BodyDamage.HALF.y)).length()
+		var gap: float = Vector2(maxf(0.0, absf(local.x) - car["half"].x), maxf(0.0, absf(local.z) - car["half"].y)).length()
+		if car["kind"] == "bus" and local.z < car["half"].y * 0.4:
+			continue # The door is at the front.
 		if gap < best:
 			best = gap
 			target = car
@@ -203,14 +216,18 @@ func _leave_car() -> void:
 	add_child(copy)
 	copy.global_transform = at * _player.model_root.transform
 	var boxes: Array[AABB] = []
-	for along in PARKED_CIRCLES:
-		var half := Vector3(0.95, 0.0, 0.95)
+	var circles: Array[float] = PARKED_CIRCLES
+	if _player.extra_length > 0.0:
+		circles = _player.hit_circles.duplicate()
+	for along in circles:
+		var half: Vector3 = Vector3(0.9, 0.0, 0.9) * _player.hit_radius
 		boxes.append(AABB(at * Vector3(0.0, 0.0, along) - half, half * 2.0 + Vector3.UP * 1.5))
 	_player.colliders.append_array(boxes)
 	left_cars.append({
 		"node": copy, "at": at, "boxes": boxes, "kind": ride.kind, "paint": ride.paint, "health": _damage.health,
 		"state": _body_damage.save_state() if ride.is_convertible() else { "dents": ride.save_dents() },
 		"known": crime and (car_known or not _police.calm), "driven": crime,
+		"circles": circles, "radius": _player.hit_radius, "half": ride.half_size(),
 	})
 	# Tow the oldest one away once there are too many, but not from under the player's nose.
 	if left_cars.size() > MAX_LEFT_CARS:
@@ -243,7 +260,11 @@ func _remove_left_car(car: Dictionary) -> void:
 func _tell_traffic() -> void:
 	_traffic.parked.clear()
 	for car in left_cars:
-		_traffic.parked.append(car["at"].origin)
+		if car["kind"] != "bus":
+			_traffic.parked.append(car["at"].origin)
+			continue
+		for along: float in car["circles"]:
+			_traffic.parked.append(car["at"] * Vector3(0.0, 0.0, along))
 
 
 ## The car as it looks now, damage and all, with the lights off.
@@ -273,18 +294,18 @@ func _copy_car() -> Node3D:
 func _clear_of_cars(pos: Vector3) -> Vector3:
 	pos = _traffic.push_out(pos, PedNav.BODY_RADIUS)
 	for car in left_cars:
-		pos = _clear_of(pos, car["at"])
+		pos = _clear_of(pos, car["at"], car["circles"], car["radius"])
 	for unit in _police.units:
 		pos = _clear_of(pos, _car_transform(unit.global_position, unit.yaw))
 	return pos
 
 
-func _clear_of(pos: Vector3, car: Transform3D) -> Vector3:
-	for along in PARKED_CIRCLES:
+func _clear_of(pos: Vector3, car: Transform3D, circles: Array[float] = PARKED_CIRCLES, radius: float = PARKED_RADIUS) -> Vector3:
+	for along in circles:
 		var out: Vector3 = pos - car * Vector3(0.0, 0.0, along)
 		out.y = 0.0
 		var dist: float = out.length()
-		var room: float = PARKED_RADIUS + PedNav.BODY_RADIUS
+		var room: float = radius + PedNav.BODY_RADIUS
 		if dist > 0.001 and dist < room:
 			pos += out / dist * (room - dist)
 	return pos

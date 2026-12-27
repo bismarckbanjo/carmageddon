@@ -355,11 +355,13 @@ func _handle_pursuit(delta: float, flat_dist: float) -> void:
 		chase_cam.add_shake(0.25, 0.8)
 		_rumble(clampf(player.last_hit_strength / 30.0, 0.3, 1.0))
 
+	# Heavy vehicles shrug the police off, but only while they keep moving.
+	var hold: float = 1.0 / player.mass if player.mass < 1.0 or absf(player.forward_speed) > 3.0 else 1.0
 	if police.bumped:
-		bust_meter += 22.0
+		bust_meter += 22.0 * hold
 	elif flat_dist < 8.5 and police.in_contact:
 		# Each extra unit boxing you in adds a little.
-		bust_meter += (1.0 - flat_dist / 8.5) * 34.0 * (1.0 + 0.2 * (police.close_units - 1)) * delta
+		bust_meter += (1.0 - flat_dist / 8.5) * 34.0 * (1.0 + 0.2 * (police.close_units - 1)) * hold * delta
 	elif flat_dist > 11.0:
 		bust_meter = maxf(0.0, bust_meter - 14.0 * delta)
 
@@ -473,6 +475,7 @@ func _on_drove_off(first: bool) -> void:
 	still_time = 0.0
 	hud.prompt("")
 	chase_cam.ease_to_car()
+	hud.popup(theft.ride.title(), 2.8)
 	if first:
 		hud.alert("GET CLEAR BEFORE IT'S REPORTED", GameHud.ALERT_GOOD)
 	elif not theft.car_known and not police.calm and not police.in_contact:

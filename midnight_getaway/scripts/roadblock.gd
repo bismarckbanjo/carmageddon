@@ -75,7 +75,12 @@ func clear() -> void:
 
 ## Knocks over any barricade the car is touching. True the first time this car does so.
 func hit_by(car: CarController) -> bool:
-	var local: Vector3 = to_local(car.global_position)
+	# The part of the car closest to the barricades.
+	var local := Vector3.INF
+	for along in car.wall_circles:
+		var spot: Vector3 = to_local(car.global_position + car.nose() * along)
+		if absf(spot.z) < absf(local.z):
+			local = spot
 	if absf(local.z) > car.collision_radius + 0.6:
 		return false
 	var hit: bool = false

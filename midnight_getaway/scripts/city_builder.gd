@@ -7,7 +7,7 @@ class_name CityBuilder
 
 const ARENA_HALF: float = 126.0
 const CURB_HEIGHT: float = 0.24
-const BUS_FACING: float = PI * 0.5 ## The bus model is built along X; this turns its front to +Z.
+const BUS_FACING: float = -PI * 0.5 ## The bus model is built along X; this turns its front to +Z.
 const ROAD_CENTERS: Array[float] = [-90.0, -30.0, 30.0, 90.0]
 const BLOCKS: Array[float] = [-60.0, 0.0, 60.0]
 const PAD: float = 34.0 ## Across the raised pavement of a block.

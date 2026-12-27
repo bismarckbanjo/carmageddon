@@ -107,8 +107,8 @@ func _follow_car(delta: float, cut: bool) -> void:
 	var cam_yaw: float = heading(false) + look.yaw + (PI if look.behind else 0.0)
 	var fwd := Vector3(sin(cam_yaw), 0.0, cos(cam_yaw))
 	var zoom: float = minf(2.6, absf(_player.forward_speed) * 0.075)
-	var back: float = float(mode["dist"]) + zoom
-	var target_pos: Vector3 = _player.global_position - fwd * back * cos(look.pitch) + Vector3.UP * _height(float(mode["height"]) + zoom * 0.25, back)
+	var back: float = float(mode["dist"]) + zoom + _player.extra_length * 2.4
+	var target_pos: Vector3 = _player.global_position - fwd * back * cos(look.pitch) + Vector3.UP * _height(float(mode["height"]) + zoom * 0.25 + _player.extra_length * 0.7, back)
 	_pos = target_pos if cut else _pos.lerp(target_pos, minf(1.0, delta * 6.5))
 	var wanted: Vector3 = _pos
 

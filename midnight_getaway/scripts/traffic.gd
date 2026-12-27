@@ -26,8 +26,6 @@ const LOOK_EVERY: int = 6 ## Ticks between a driver's looks at the road.
 const LOOK_AHEAD: float = 26.0
 const HARD_HIT: float = 5.0 ## Closing speed that wrecks a car instead of stopping it.
 const BOUNCE: float = 0.2
-const CAR_CIRCLES: Array[float] = [-1.5, 0.0, 1.5] ## Player and patrol cars, along their length.
-const CAR_RADIUS: float = 1.05
 const NEAR_GAP: float = 1.3
 const NEAR_SPEED: float = 16.0
 const HONK_WAIT: float = 1.5
@@ -199,6 +197,9 @@ func _look(car: TrafficCar) -> void:
 	for person in _peds.positions():
 		free = minf(free, _gap_to(car, dir, person, 0.4))
 	var to_player: float = _gap_to(car, dir, _where(), 1.6 if walker == null else 0.5)
+	if walker == null and _player.extra_length > 0.0:
+		for along in _player.hit_circles:
+			to_player = minf(to_player, _gap_to(car, dir, _player.global_position + _player.nose() * along, _player.hit_radius))
 	if to_player < free:
 		free = to_player
 		by_player = true
@@ -263,9 +264,11 @@ func car_to_steal(pos: Vector3, reach: float) -> TrafficCar:
 	var best: TrafficCar = null
 	var best_gap: float = reach
 	for car in cars:
-		if car.kind == "bus" or car.state != TrafficCar.State.DRIVING or car.speed > STEAL_SPEED:
+		if car.state != TrafficCar.State.DRIVING or car.speed > STEAL_SPEED:
 			continue
 		for offset in car.offsets:
+			if car.kind == "bus" and offset < car.half_length * 0.4:
+				continue # The door is at the front.
 			var gap: float = _flat(pos, car.global_position + car.forward() * offset) - car.radius
 			if gap < best_gap:
 				best_gap = gap
@@ -352,7 +355,7 @@ func _hit_by(car: CarController, is_player: bool) -> void:
 			if is_player:
 				_score_near_miss(other)
 			continue
-		var hit: Dictionary = _deepest(car.global_position, car.nose(), CAR_CIRCLES, CAR_RADIUS, other)
+		var hit: Dictionary = _deepest(car.global_position, car.nose(), car.hit_circles, car.hit_radius, other)
 		if is_player and hit["gap"] < other.closest and absf(car.forward_speed) > NEAR_SPEED and (car.velocity - other.velocity).length() > NEAR_SPEED * 0.6:
 			other.closest = hit["gap"]
 		if hit["gap"] >= 0.0:
@@ -363,12 +366,12 @@ func _hit_by(car: CarController, is_player: bool) -> void:
 		var away: Vector3 = hit["away"]
 		var overlap: float = -hit["gap"]
 		var closing: float = -(car.velocity - other.velocity).dot(away)
-		if closing < HARD_HIT and other.state == TrafficCar.State.DRIVING and overlap < 0.6:
+		if closing < HARD_HIT / maxf(1.0, car.mass) and other.state == TrafficCar.State.DRIVING and overlap < 0.6:
 			car.global_position += away * overlap
 			car.velocity += away * maxf(0.0, closing)
 			other.hold()
 			continue
-		var share: float = other.mass / (1.0 + other.mass)
+		var share: float = other.mass / (car.mass + other.mass)
 		car.global_position += away * overlap * share
 		other.global_position -= away * overlap * (1.0 - share)
 		if closing > 0.0:
@@ -376,7 +379,8 @@ func _hit_by(car: CarController, is_player: bool) -> void:
 			car.velocity += away * kick * share
 			_knock(other, other.velocity - away * kick * (1.0 - share), hit["point"], away, kick)
 			if closing > HARD_HIT:
-				car.note_hit(closing * 0.8, -away)
+				# A heavy car feels less of it, a light one more.
+				car.note_hit(closing * 0.8 * share * (1.0 + other.mass) / other.mass, -away)
 				if car is PatrolAI: # It has already checked its own hits this tick.
 					(car as PatrolAI).dent(closing * 0.8, -away)
 		elif other.state == TrafficCar.State.DRIVING:
