@@ -24,11 +24,11 @@ const PED_PATHS := [
 	"res://assets/pedestrians/ped_walker.glb",
 ]
 
-const TARGET_PED_COUNT: int = 32
+const TARGET_PED_COUNT: int = 94 ## Preserve density across 45 sidewalk loops (previously 44 on 21).
 const MAX_DEBRIS_PARTS: int = 84
 const MAX_DECALS: int = 30
 const COMBO_WINDOW: float = 3.2
-const ARENA_HALF: float = 126.0
+const ARENA_HALF: float = CityBuilder.ARENA_HALF
 const HIT_RADIUS: float = 2.15
 const PERSONAL_SPACE: float = 1.3
 const HARMLESS_SPEED: float = 1.0 ## A parked car doesn't hurt anyone who walks into it.
@@ -146,7 +146,7 @@ func _physics_process(delta: float) -> void:
 	# Collect active car positions
 	var car_positions: Array[Vector3] = []
 	if player_car != null:
-		car_positions.append(player_car.global_position)
+		car_positions.append(player_car.global_position + player_car.nose() * player_car.extra_length)
 	for cop in cop_cars:
 		car_positions.append(cop.global_position)
 
@@ -166,9 +166,10 @@ func _physics_process(delta: float) -> void:
 		if ped.state == Pedestrian.State.STROLLING or ped.state == Pedestrian.State.FLEEING:
 			var hit: bool = false
 			if player_car != null:
-				var dp: float = Vector2(ped.global_position.x - player_car.global_position.x, ped.global_position.z - player_car.global_position.z).length()
+				var near: Vector3 = player_car.near_point(ped.global_position)
+				var dp: float = Vector2(ped.global_position.x - near.x, ped.global_position.z - near.z).length()
 				if dp < HIT_RADIUS and player_car.velocity.length() > HARMLESS_SPEED:
-					hit = ped.hit_by_car(player_car.global_position, player_car.velocity, true)
+					hit = ped.hit_by_car(near, player_car.velocity, true)
 			for cop in cop_cars:
 				if hit:
 					break

@@ -10,7 +10,7 @@ const SILENT: float = -60.0
 ## Engine recordings and the firing rate (Hz) each was made at.
 const ENGINE: Dictionary = { "engine_idle": 27.9, "engine_mid": 67.0, "engine_high": 85.0 }
 const IDLE_HZ: float = 28.0
-const GEAR_SPEED: float = 11.0 ## Speed covered by each gear.
+const GEAR_SPEED: float = 11.0 ## Speed covered by each gear, in a car that does 36 m/s.
 const GEAR_LOW_HZ: float = 52.0
 const GEAR_HIGH_HZ: float = 108.0
 
@@ -125,12 +125,14 @@ func play(key: String, extra_db: float = 0.0) -> void:
 func _step_engine(delta: float, car: CarController, throttle: float) -> void:
 	var speed: float = absf(car.forward_speed)
 	# Revs climb through each gear, then drop as the next one takes over.
-	var gear_part: float = fmod(speed, GEAR_SPEED) / GEAR_SPEED
+	var gear: float = GEAR_SPEED * car.max_speed / 36.0
+	var gear_part: float = fmod(speed, gear) / gear
 	var hz: float = lerpf(GEAR_LOW_HZ, GEAR_HIGH_HZ, gear_part)
-	if speed < GEAR_SPEED:
+	if speed < gear:
 		hz = lerpf(IDLE_HZ, GEAR_HIGH_HZ, gear_part)
 	if car.boosting:
 		hz *= 1.12
+	hz *= car.engine_pitch
 	_engine_hz = lerpf(_engine_hz, hz, minf(1.0, delta * 9.0))
 
 	var load_level: float = 0.34 + 0.2 * absf(throttle) + 0.1 * minf(1.0, speed / car.max_speed)

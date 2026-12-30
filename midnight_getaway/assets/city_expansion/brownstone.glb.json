@@ -1,0 +1,17 @@
+{
+  "source": "/Users/michaellast/models/city-building/Meshy_AI_Fire_Escape_Brownstone_20261114_texture.glb",
+  "source_sha256": "16a452bdec03984f85f991d3c878443df98fe7fb2546b1cd3765030c8cef05f8",
+  "output_sha256": "170a10f584c2f0688a83dd2eefe6a4bf609d2ca5bab3b5a361cf99a6c5e1bf5d",
+  "source_triangles": 1293606,
+  "triangles": 15999,
+  "texture_limit": 2048,
+  "bytes": 1807924,
+  "boundary_edges": 2,
+  "nonmanifold_edges": 1,
+  "reskin": false,
+  "dimensions": [
+    1.087188959121704,
+    1.1489157676696777,
+    1.899970293045044
+  ]
+}

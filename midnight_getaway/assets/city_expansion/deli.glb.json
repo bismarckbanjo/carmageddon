@@ -1,0 +1,17 @@
+{
+  "source": "/Users/michaellast/models/city-building/Meshy_AI_Rooftop_Tenement_Deli_20260910_texture.glb",
+  "source_sha256": "7d571ff4f38aeb57efd09136cba3d0febd9e78566514060b0d489231943b0803",
+  "output_sha256": "9331a3e9e81a085b30723f0e504710f449e8fcb7c0027750c66c7d7377f8a663",
+  "source_triangles": 1869234,
+  "triangles": 14994,
+  "texture_limit": 2048,
+  "bytes": 1696088,
+  "boundary_edges": 3015,
+  "nonmanifold_edges": 1,
+  "reskin": true,
+  "dimensions": [
+    1.8540806770324707,
+    1.237088680267334,
+    1.8967294692993164
+  ]
+}

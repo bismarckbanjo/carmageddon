@@ -45,6 +45,7 @@ const PAD_HELP: String = "On foot   Left stick: Walk   RB: Run   B: Get in / out
 
 var game: GameManager
 var prompt_label: Label
+var minimap := Minimap.new()
 
 var _nitro_fill := StyleBoxFlat.new()
 var _health_fill := StyleBoxFlat.new()
@@ -66,6 +67,9 @@ func setup(new_game: GameManager) -> void:
 	prompt_label.add_theme_color_override("font_color", Color.WHITE)
 	add_child(prompt_label)
 	move_child(prompt_label, start_panel.get_index())
+	add_child(minimap)
+	move_child(minimap, start_panel.get_index())
+	minimap.setup(game)
 	_keyboard_help = start_help.text
 	Input.joy_connection_changed.connect(func(_device: int, _connected: bool) -> void: _show_help())
 	_show_help()
@@ -171,6 +175,7 @@ func update(dist: float) -> void:
 		dist_label.text = "%d m" % roundi(dist)
 	bust_bar.value = clampf(game.bust_meter, 0.0, 100.0)
 	bust_pct.text = "%d%%" % roundi(game.bust_meter)
+	minimap.update(get_physics_process_delta_time())
 
 
 func _update_car() -> void:

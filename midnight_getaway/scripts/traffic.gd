@@ -9,7 +9,7 @@ signal near_miss
 const PATH: String = "res://assets/traffic/%s.glb"
 const CAR_SCALE: float = 1.15 ## The models are a little small next to the player's car.
 const BUS_HEIGHT: float = 3.4
-const FLEET: Dictionary = { "sedan": 6, "hatchback": 4, "suv": 4, "sports": 2, "taxi": 4, "bus": 2 }
+const FLEET: Dictionary = { "sedan": 15, "hatchback": 10, "suv": 10, "sports": 5, "taxi": 10, "bus": 5 } ## 2.5x road segments, same vehicle density.
 const MASSES: Dictionary = { "suv": 0.9, "bus": 3.0 }
 const PAINTS: Array[Color] = [
 	Color(0.62, 0.64, 0.68), Color(0.1, 0.11, 0.13), Color(0.75, 0.75, 0.72), Color(0.1, 0.2, 0.42),
@@ -26,8 +26,6 @@ const LOOK_EVERY: int = 6 ## Ticks between a driver's looks at the road.
 const LOOK_AHEAD: float = 26.0
 const HARD_HIT: float = 5.0 ## Closing speed that wrecks a car instead of stopping it.
 const BOUNCE: float = 0.2
-const CAR_CIRCLES: Array[float] = [-1.5, 0.0, 1.5] ## Player and patrol cars, along their length.
-const CAR_RADIUS: float = 1.05
 const NEAR_GAP: float = 1.3
 const NEAR_SPEED: float = 16.0
 const HONK_WAIT: float = 1.5
@@ -84,6 +82,9 @@ func reset() -> void:
 
 ## `live`: a run is on, so cars can hit and be hit.
 func step(delta: float, live: bool) -> void:
+	var previous: Dictionary = {}
+	for car in cars:
+		previous[car] = [car.global_position, car.yaw]
 	_tick += 1
 	_honk_timer -= delta
 	for i in cars.size():
@@ -108,7 +109,7 @@ func step(delta: float, live: bool) -> void:
 	# Last, so nothing above can leave a wreck inside a wall.
 	for car in cars:
 		if car.state != TrafficCar.State.DRIVING:
-			_hit_walls(car)
+			_hit_walls(car, previous[car][0], previous[car][1])
 	_share_spots()
 
 
@@ -126,7 +127,7 @@ func _exits(from: Vector2i, at: Vector2i) -> Array[Vector2i]:
 	var options: Array[Vector2i] = []
 	for dir: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 		var node: Vector2i = at + dir
-		if node != from and node.x >= 0 and node.y >= 0 and node.x < 4 and node.y < 4:
+		if node != from and node.x >= 0 and node.y >= 0 and node.x < CityBuilder.ROAD_CENTERS.size() and node.y < CityBuilder.ROAD_CENTERS.size():
 			options.append(node)
 	return options
 
@@ -199,6 +200,9 @@ func _look(car: TrafficCar) -> void:
 	for person in _peds.positions():
 		free = minf(free, _gap_to(car, dir, person, 0.4))
 	var to_player: float = _gap_to(car, dir, _where(), 1.6 if walker == null else 0.5)
+	if walker == null and _player.extra_length > 0.0:
+		for along in _player.hit_circles:
+			to_player = minf(to_player, _gap_to(car, dir, _player.global_position + _player.nose() * along, _player.hit_radius))
 	if to_player < free:
 		free = to_player
 		by_player = true
@@ -263,9 +267,11 @@ func car_to_steal(pos: Vector3, reach: float) -> TrafficCar:
 	var best: TrafficCar = null
 	var best_gap: float = reach
 	for car in cars:
-		if car.kind == "bus" or car.state != TrafficCar.State.DRIVING or car.speed > STEAL_SPEED:
+		if car.state != TrafficCar.State.DRIVING or car.speed > STEAL_SPEED:
 			continue
 		for offset in car.offsets:
+			if car.kind == "bus" and offset < car.half_length * 0.4:
+				continue # The door is at the front.
 			var gap: float = _flat(pos, car.global_position + car.forward() * offset) - car.radius
 			if gap < best_gap:
 				best_gap = gap
@@ -305,7 +311,7 @@ func replace(car: TrafficCar) -> void:
 
 func _place(car: TrafficCar, min_dist: float, out_of_sight: bool) -> void:
 	for _attempt in 40:
-		var from := Vector2i(randi() % 4, randi() % 4)
+		var from := Vector2i(randi() % CityBuilder.ROAD_CENTERS.size(), randi() % CityBuilder.ROAD_CENTERS.size())
 		var ways: Array[Vector2i] = _exits(Vector2i(-9, -9), from)
 		var to: Vector2i = ways[randi() % ways.size()]
 		var along: float = randf_range(0.1, 0.6)
@@ -352,7 +358,7 @@ func _hit_by(car: CarController, is_player: bool) -> void:
 			if is_player:
 				_score_near_miss(other)
 			continue
-		var hit: Dictionary = _deepest(car.global_position, car.nose(), CAR_CIRCLES, CAR_RADIUS, other)
+		var hit: Dictionary = _deepest(car.global_position, car.nose(), car.hit_circles, car.hit_radius, other)
 		if is_player and hit["gap"] < other.closest and absf(car.forward_speed) > NEAR_SPEED and (car.velocity - other.velocity).length() > NEAR_SPEED * 0.6:
 			other.closest = hit["gap"]
 		if hit["gap"] >= 0.0:
@@ -363,12 +369,12 @@ func _hit_by(car: CarController, is_player: bool) -> void:
 		var away: Vector3 = hit["away"]
 		var overlap: float = -hit["gap"]
 		var closing: float = -(car.velocity - other.velocity).dot(away)
-		if closing < HARD_HIT and other.state == TrafficCar.State.DRIVING and overlap < 0.6:
+		if closing < HARD_HIT / maxf(1.0, car.mass) and other.state == TrafficCar.State.DRIVING and overlap < 0.6:
 			car.global_position += away * overlap
 			car.velocity += away * maxf(0.0, closing)
 			other.hold()
 			continue
-		var share: float = other.mass / (1.0 + other.mass)
+		var share: float = other.mass / (car.mass + other.mass)
 		car.global_position += away * overlap * share
 		other.global_position -= away * overlap * (1.0 - share)
 		if closing > 0.0:
@@ -376,7 +382,8 @@ func _hit_by(car: CarController, is_player: bool) -> void:
 			car.velocity += away * kick * share
 			_knock(other, other.velocity - away * kick * (1.0 - share), hit["point"], away, kick)
 			if closing > HARD_HIT:
-				car.note_hit(closing * 0.8, -away)
+				# A heavy car feels less of it, a light one more.
+				car.note_hit(closing * 0.8 * share * (1.0 + other.mass) / other.mass, -away)
 				if car is PatrolAI: # It has already checked its own hits this tick.
 					(car as PatrolAI).dent(closing * 0.8, -away)
 		elif other.state == TrafficCar.State.DRIVING:
@@ -437,37 +444,39 @@ func _pile_up() -> void:
 			_knock(other, other.velocity - away * kick * (1.0 - share), hit["point"], away, kick)
 
 
-func _hit_walls(car: TrafficCar) -> void:
-	var limit: float = CityBuilder.ARENA_HALF - 1.0
-	for offset in car.offsets:
-		var point: Vector3 = car.global_position + car.forward() * offset
-		var push := Vector3.ZERO
-		for wall in _walls:
-			if not wall.grow(car.radius).has_point(Vector3(point.x, wall.position.y + 0.1, point.z)):
+func _hit_walls(car: TrafficCar, from: Vector3 = Vector3.INF, from_yaw: float = 0.0) -> void:
+	if from == Vector3.INF:
+		from = car.global_position
+		from_yaw = car.yaw
+	var travel := car.global_position - from
+	var turn: float = angle_difference(from_yaw, car.yaw)
+	var steps: int = maxi(1, ceili((travel.length() + absf(turn) * car.wall_half.length()) / .2))
+	var nearby := CityCollision.nearby(from, car.wall_half.length() + travel.length() + .5, _walls)
+	car.global_position = from
+	for step in steps:
+		car.global_position += travel / steps
+		car.yaw = from_yaw + turn * float(step + 1) / steps
+		_settle_walls(car, nearby)
+
+func _settle_walls(car: TrafficCar, nearby: Array[AABB]) -> void:
+	for iteration in 3:
+		var moved: bool = false
+		for wall in nearby:
+			var push := CityCollision.push_out(car.global_position, car.yaw, car.wall_half, car.wall_height, wall)
+			if push == Vector3.ZERO:
 				continue
-			var edge := Vector3(clampf(point.x, wall.position.x, wall.end.x), 0.0, clampf(point.z, wall.position.z, wall.end.z))
-			var out := Vector3(point.x - edge.x, 0.0, point.z - edge.z)
-			var dist: float = out.length()
-			if dist < 0.001:
-				# Centre is inside: leave through the nearest side.
-				var middle: Vector3 = wall.get_center()
-				var deep_x: float = wall.size.x * 0.5 - absf(point.x - middle.x)
-				var deep_z: float = wall.size.z * 0.5 - absf(point.z - middle.z)
-				if deep_x < deep_z:
-					push = Vector3(signf(point.x - middle.x) * (deep_x + car.radius), 0.0, 0.0)
-				else:
-					push = Vector3(0.0, 0.0, signf(point.z - middle.z) * (deep_z + car.radius))
-			elif dist < car.radius:
-				push = out / dist * (car.radius - dist)
-		push.x += clampf(point.x, -limit + car.radius, limit - car.radius) - point.x
-		push.z += clampf(point.z, -limit + car.radius, limit - car.radius) - point.z
-		if push == Vector3.ZERO:
-			continue
-		car.global_position += push
-		var normal: Vector3 = push.normalized()
-		var into: float = -car.velocity.dot(normal)
-		if into > 0.0:
-			car.velocity = (car.velocity + normal * into * 1.3) * 0.85
+			car.global_position += push
+			var normal := push.normalized()
+			var into: float = -car.velocity.dot(normal)
+			if into > 0.0:
+				car.velocity = (car.velocity + normal * into * 1.3) * 0.85
+			moved = true
+		var extent := Vector2(cos(car.yaw), -sin(car.yaw)).abs() * car.wall_half.x + Vector2(sin(car.yaw), cos(car.yaw)).abs() * car.wall_half.y
+		var limit := Vector2.ONE * (CityBuilder.ARENA_HALF - 1.0) - extent
+		car.position.x = clampf(car.position.x, -limit.x, limit.x)
+		car.position.z = clampf(car.position.z, -limit.y, limit.y)
+		if not moved:
+			break
 
 
 func _hit_people(car: TrafficCar) -> void:
@@ -565,7 +574,7 @@ func _append(tool: SurfaceTool, node: MeshInstance3D, surface: int, at: Transfor
 
 
 func _load_bus() -> Dictionary:
-	return {"scene": load(CityBuilder.CITY_PATHS["city_bus"]), "size": Vector3.ZERO}
+	return {"scene": load(CityBuilder.BUS_MODEL), "size": Vector3.ZERO}
 
 
 func _add_car(kind: String, color: Color) -> void:

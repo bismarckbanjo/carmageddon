@@ -1,0 +1,17 @@
+{
+  "source": "/Users/michaellast/models/city-building/Meshy_AI_modern_city_highrise_3d_20261213_image-to-3d-texture.glb",
+  "source_sha256": "7cd178f658e7e1851bf133ba5a95f365694131e3d48751bf045de8df001292c3",
+  "output_sha256": "fac1770ddc53896a3160bc7d937362b27c34c935a6736622dd722c22763e5ac3",
+  "source_triangles": 2533802,
+  "triangles": 16000,
+  "texture_limit": 2048,
+  "bytes": 2069552,
+  "boundary_edges": 0,
+  "nonmanifold_edges": 0,
+  "reskin": false,
+  "dimensions": [
+    0.9033275842666626,
+    0.8298503160476685,
+    1.9039005041122437
+  ]
+}

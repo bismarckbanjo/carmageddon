@@ -10,14 +10,23 @@ var siren_timer: float = 0.0
 var stuck_timer: float = 0.0
 var recover_timer: float = 0.0
 const SEARCH_SPEED: float = 25.0
+const SPUN_SPEED: float = 1.8 ## Radians per second while spinning out.
 const CORNER_SPEED: float = 11.0 ## Units slow to this in sharp turns, so good cornering loses them.
 const CORNER_BRAKING: float = 34.0
 
 var search_point: Vector3 = Vector3.INF ## Where to look when the player is out of sight.
 var responding: bool = false ## Racing to a tip-off rather than searching slowly.
 var arresting: bool = false ## The player is on foot: pull up beside them.
+var spun_out: float = 0.0 ## Seconds left of spinning after something heavy hit it.
+var spin_way: float = 1.0
 var flank: float = 0.0 ## Sideways aim offset (m), so several units spread out.
 
+const ROUTE_INTERVAL: float = 0.25
+const JUNCTION_REACHED: float = 9.0
+var _route_timer: float = 0.0
+var _via: Vector3 = Vector3.INF ## The junction to go round by, if a building is in the way.
+
+const PULL_UP_DIST: float = 16.0
 const ARREST_GAP: float = 4.0 ## Where it stops, in metres from the player.
 const DENT_HIT: float = 7.0
 var dents := Dents.new()
@@ -40,7 +49,14 @@ func _ready() -> void:
 
 func reset_pose(pos: Vector3, new_yaw: float) -> void:
 	super.reset_pose(pos, new_yaw)
+	spun_out = 0.0
 	dents.ease_out(0.0)
+
+## Hit by something much heavier: out of the chase for a moment. `away` is the way it was pushed.
+func spin_out(seconds: float, away: Vector3) -> void:
+	if spun_out <= 0.0:
+		spin_way = 1.0 if nose().cross(away).y >= 0.0 else -1.0
+	spun_out = maxf(spun_out, seconds)
 
 ## Dents the bodywork. `from` points out of the car towards whatever it hit.
 func dent(speed: float, from: Vector3) -> void:
@@ -116,7 +132,40 @@ func update_lightbar(delta: float, dist_to_player: float) -> void:
 	if center_mat != null:
 		center_mat.emission_energy_multiplier = strobe * 3.5
 
+## With a building in the way, picks the junction in view that makes the shortest trip through
+## the streets, and heads there first.
+func _find_way(goal: Vector3, delta: float) -> void:
+	_route_timer -= delta
+	if _route_timer > 0.0:
+		return
+	_route_timer = ROUTE_INTERVAL
+	_via = Vector3.INF
+	if _way_clear(goal):
+		return
+	var shortest: float = INF
+	for x: float in CityBuilder.ROAD_CENTERS:
+		for z: float in CityBuilder.ROAD_CENTERS:
+			var spot := Vector3(x, 0.0, z)
+			var first: float = Vector2(x - global_position.x, z - global_position.z).length()
+			var trip: float = first + absf(goal.x - x) + absf(goal.z - z)
+			if first > JUNCTION_REACHED and trip < shortest and _way_clear(spot):
+				shortest = trip
+				_via = spot
+
+
+func _way_clear(to: Vector3) -> bool:
+	for box in colliders:
+		if box.position.y >= wall_height + CityBuilder.CURB_HEIGHT:
+			continue
+		var padded := AABB(Vector3(box.position.x - wall_half.x, 0.0, box.position.z - wall_half.x), Vector3(box.size.x + wall_half.x * 2.0, 1.0, box.size.z + wall_half.x * 2.0))
+		if padded.intersects_segment(global_position + Vector3.UP * 0.5, Vector3(to.x, 0.5, to.z)) != null:
+			return false
+	return true
+
+
 func clear_ai() -> void:
+	_route_timer = 0.0
+	_via = Vector3.INF
 	stuck_timer = 0.0
 	recover_timer = 0.0
 	search_point = Vector3.INF
@@ -126,6 +175,16 @@ func step_ai(delta: float) -> float:
 	if target_car == null:
 		update_lightbar(delta, 30.0)
 		return 30.0
+
+	if spun_out > 0.0:
+		spun_out -= delta
+		var spin: float = spin_way * SPUN_SPEED * minf(1.0, maxf(0.0, spun_out)) * delta
+		yaw += spin
+		slide += spin # It keeps going the way it was going.
+		step_drive(delta, 0.0, 0.0, true)
+		skid = 0.7 if absf(forward_speed) > 2.0 else 0.0
+		update_lightbar(delta, 30.0)
+		return Vector2(global_position.x - target_car.global_position.x, global_position.z - target_car.global_position.z).length()
 
 	var searching: bool = search_point != Vector3.INF
 	var goal: Vector3 = search_point if searching else target_car.global_position
@@ -138,6 +197,9 @@ func step_ai(delta: float) -> float:
 		target_pos += target_car.velocity * lead_t
 	if not searching and not arresting and flank != 0.0 and dist > 12.0:
 		target_pos += Vector3(cos(target_car.yaw), 0.0, -sin(target_car.yaw)) * flank
+	_find_way(goal, delta)
+	if _via != Vector3.INF:
+		target_pos = _via
 	var to_target: Vector3 = target_pos - global_position
 	var desired_yaw: float = atan2(to_target.x, to_target.z)
 	var angle_diff: float = wrapf(desired_yaw - yaw, -PI, PI)
@@ -158,7 +220,11 @@ func step_ai(delta: float) -> float:
 	)
 
 	var steer_cmd: float = clampf(angle_diff * 1.9, -1.0, 1.0)
-	if left_blocked and not right_blocked:
+	# A player stopped by a wall: pull up beside them, however close the wall is.
+	var pulling_up: bool = not searching and _via == Vector3.INF and dist < PULL_UP_DIST and absf(target_car.forward_speed) < 3.0
+	if pulling_up:
+		pass
+	elif left_blocked and not right_blocked:
 		steer_cmd = -1.0
 	elif right_blocked and not left_blocked:
 		steer_cmd = 1.0
@@ -183,7 +249,9 @@ func step_ai(delta: float) -> float:
 	var max_cop_spd: float = 37.0 if dist > 42.0 else (33.5 if dist > 20.0 else 31.5)
 	if searching and not responding:
 		max_cop_spd = SEARCH_SPEED
-	if arresting and not searching:
+	if pulling_up:
+		max_cop_spd = minf(max_cop_spd, maxf(4.0, dist * 1.4))
+	if arresting and not searching and _via == Vector3.INF:
 		max_cop_spd = minf(max_cop_spd, maxf(0.01, (dist - ARREST_GAP) * 1.6))
 	var braking: bool = false
 	if absf(forward_speed) > CORNER_SPEED:
@@ -206,6 +274,8 @@ func _point_hits_obstacle(px: float, pz: float, pad: float) -> bool:
 		if absf(car.x - px) < pad + 0.6 and absf(car.y - pz) < pad + 0.6:
 			return true
 	for box in colliders:
+		if box.position.y >= wall_height + CityBuilder.CURB_HEIGHT:
+			continue
 		if px > box.position.x - pad and px < box.position.x + box.size.x + pad:
 			if pz > box.position.z - pad and pz < box.position.z + box.size.z + pad:
 				return true

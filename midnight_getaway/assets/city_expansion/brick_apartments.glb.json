@@ -1,0 +1,17 @@
+{
+  "source": "/Users/michaellast/models/city-building/Meshy_AI_Brick_Apartment_Building_Model_20261114_texture.glb",
+  "source_sha256": "e0dae03d4fb2ae2b32f63edce308cb1ffcf9a641e31bcb6b3cf7e4db058da59b",
+  "output_sha256": "f9dddf2f0d64e8299c504a884e129b0e856c13461d5de179d9ac408584f5f2db",
+  "source_triangles": 570884,
+  "triangles": 16000,
+  "texture_limit": 2048,
+  "bytes": 1714464,
+  "boundary_edges": 0,
+  "nonmanifold_edges": 0,
+  "reskin": false,
+  "dimensions": [
+    1.8998897075653076,
+    1.8978713750839233,
+    1.5419834852218628
+  ]
+}

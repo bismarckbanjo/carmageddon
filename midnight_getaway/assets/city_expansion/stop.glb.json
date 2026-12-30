@@ -1,0 +1,17 @@
+{
+  "source": "/Users/michaellast/models/roads/Meshy_AI_Stop_Sign_20261113_texture.glb",
+  "source_sha256": "e10622358df986e2400449fd84bee7d11a1cf6b58cef2b2a2c36ea800e2c4af2",
+  "output_sha256": "01ada9cd888816acb2b14bef4cdfa0a37000da437e476a4ccfbb2ef4f5e8350f",
+  "source_triangles": 162300,
+  "triangles": 1800,
+  "texture_limit": 512,
+  "bytes": 143860,
+  "boundary_edges": 0,
+  "nonmanifold_edges": 0,
+  "reskin": false,
+  "dimensions": [
+    0.5838255286216736,
+    0.3889411687850952,
+    1.902235984802246
+  ]
+}

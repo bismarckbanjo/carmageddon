@@ -89,7 +89,7 @@ func step(delta: float, police: Array[PatrolAI]) -> void:
 	var wheels: Array[Node3D] = _smoke_car.rear_wheels()
 	for i in _smoke.size():
 		# High enough that the puffs aren't cut off by the road.
-		_smoke[i].global_position = _on_road(wheels[i].global_position) + Vector3(0.0, 0.45, 0.0)
+		_smoke[i].global_position = _on_road(_smoke_car.wheel_spot(wheels[i])) + Vector3(0.0, 0.45, 0.0)
 		_smoke[i].emitting = _smoke_car.skid > SMOKE_FROM
 
 
@@ -105,7 +105,7 @@ func _lay(car: CarController) -> void:
 		if car.skid < MARK_FROM:
 			_last.erase(wheel)
 			continue
-		var here: Vector3 = _on_road(wheel.global_position)
+		var here: Vector3 = _on_road(car.wheel_spot(wheel))
 		if not _last.has(wheel):
 			_last[wheel] = here
 			continue

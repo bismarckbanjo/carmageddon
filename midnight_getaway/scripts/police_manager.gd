@@ -19,6 +19,7 @@ const FLANKS: Array[float] = [0.0, 5.0, -5.0, 9.0, -9.0] ## Metres to each side 
 
 const CAR_GAP: float = 3.25 ## Closest two cars' centres can be.
 const BUMP_COOLDOWN: float = 0.6
+const SPIN_OUT: float = 0.85 ## Seconds a unit spins after touching the player, per unit of mass over a car's.
 const DEPLOY_NEAR: float = 45.0
 const DEPLOY_FAR: float = 110.0
 const DEPLOY_PATIENCE: float = 4.0 ## Seconds to wait for a spot the player can't see.
@@ -235,7 +236,7 @@ func evade_left() -> float:
 func pick_getaway() -> Vector3:
 	var best: Array[Vector3] = []
 	for spot in _spots:
-		if maxf(absf(spot.x), absf(spot.z)) < 80.0 or _flat_dist(spot, _player.global_position) < 100.0:
+		if maxf(absf(spot.x), absf(spot.z)) < CityBuilder.ROAD_CENTERS.back() or _flat_dist(spot, _player.global_position) < 100.0:
 			continue
 		var blocked: bool = false
 		for wall in _walls:
@@ -408,7 +409,7 @@ func _update_roadblocks(delta: float) -> void:
 			continue
 		block.update_lights(delta)
 		if not on_foot and block.hit_by(_player):
-			_player.velocity *= Roadblock.SMASH_SPEED_KEPT
+			_player.velocity *= pow(Roadblock.SMASH_SPEED_KEPT, 1.0 / _player.mass)
 			barricade_smashed.emit()
 		for unit in units:
 			block.hit_by(unit)
@@ -478,6 +479,16 @@ func standing_roadblocks() -> Array[Vector3]:
 	return spots
 
 
+## Both ends of each roadblock.
+func roadblock_lines() -> Array[PackedVector3Array]:
+	var lines: Array[PackedVector3Array] = []
+	for block in _roadblocks:
+		if block.active:
+			var across: Vector3 = block.global_basis.x * (Roadblock.CAR_OFFSET + Roadblock.CAR_BOX.x * 0.5)
+			lines.append(PackedVector3Array([block.global_position - across, block.global_position + across]))
+	return lines
+
+
 ## Patrol cars steer around everything in `cars`, which Traffic keeps up to date.
 func watch_traffic(cars: Array[Vector2]) -> void:
 	traffic = cars
@@ -510,14 +521,16 @@ func _separate_cars(delta: float) -> void:
 		for j in range(i + 1, units.size()):
 			_push_apart(units[i], units[j], 1.5, 1.5)
 	for unit in units:
-		var closing: float = (unit.velocity - _player.velocity).dot((_player.global_position - unit.global_position).normalized())
+		var closing: float = (unit.velocity - _player.velocity).dot((_player.near_point(unit.global_position) - unit.global_position).normalized())
 		if not on_foot and _push_apart(_player, unit, 4.5, 3.0) and _bump_timer <= 0.0:
 			bump_speed = maxf(0.0, closing)
-			bump_from = _player.global_position.direction_to(unit.global_position)
+			bump_from = _player.near_point(unit.global_position).direction_to(unit.global_position)
 			unit.dent(bump_speed + 4.0, -bump_from)
+			if _player.mass > 1.2:
+				unit.spin_out((_player.mass - 1.0) * SPIN_OUT, bump_from)
 			_bump_timer = BUMP_COOLDOWN
 			bumped = true
-		if _flat_dist(unit.global_position, _player.global_position) < 8.5:
+		if unit.spun_out <= 0.0 and _flat_dist(unit.global_position, _player.global_position) < 8.5:
 			close_units += 1
 	# A shove can end inside a wall.
 	if not on_foot:
@@ -527,17 +540,18 @@ func _separate_cars(delta: float) -> void:
 
 
 func _push_apart(a: CarController, b: CarController, kick_a: float, kick_b: float) -> bool:
-	var gap: Vector3 = a.global_position - b.global_position
+	var gap: Vector3 = a.near_point(b.global_position) - b.global_position
 	gap.y = 0.0
 	var dist: float = gap.length()
 	if dist >= CAR_GAP:
 		return false
 	var away: Vector3 = gap / dist if dist > 0.001 else Vector3.RIGHT
 	var overlap: float = CAR_GAP - dist
-	a.global_position += away * overlap * 0.5
-	b.global_position -= away * overlap * 0.5
-	a.velocity += away * kick_a
-	b.velocity -= away * kick_b
+	var share: float = b.mass / (a.mass + b.mass) # The lighter one gives way.
+	a.global_position += away * overlap * share
+	b.global_position -= away * overlap * (1.0 - share)
+	a.velocity += away * kick_a * share * 2.0
+	b.velocity -= away * kick_b * (1.0 - share) * 2.0
 	return true
 
 
@@ -555,8 +569,8 @@ func _map_roads() -> void:
 		for z: float in CityBuilder.ROAD_CENTERS:
 			_spots.append(Vector3(x, 0.0, z))
 	# Mid-block on the inner avenues, where buildings stand on both sides.
-	for road: float in [CityBuilder.ROAD_CENTERS[1], CityBuilder.ROAD_CENTERS[2]]:
-		for along: float in [-60.0, 60.0]:
+	for road: float in CityBuilder.ROAD_CENTERS.slice(1, -1):
+		for along: float in CityBuilder.BLOCKS:
 			_sites.append({"pos": Vector3(road, 0.0, along), "along_x": false})
 			_sites.append({"pos": Vector3(along, 0.0, road), "along_x": true})
 

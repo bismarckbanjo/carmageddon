@@ -1,0 +1,17 @@
+{
+  "source": "/Users/michaellast/models/roads/Meshy_AI_Speed_Limit_30_Sign_20261113_texture.glb",
+  "source_sha256": "d52d028fbb6e132159635b2672af5e90adba0e69477a2726348281f008c4d2ad",
+  "output_sha256": "0ef62498e9052dacb37eff41019299021ca8c4cd2ccc8cfbdea7e20d2cbbb277",
+  "source_triangles": 107596,
+  "triangles": 1800,
+  "texture_limit": 512,
+  "bytes": 127916,
+  "boundary_edges": 0,
+  "nonmanifold_edges": 0,
+  "reskin": false,
+  "dimensions": [
+    0.5113306045532227,
+    0.3181949853897095,
+    1.9015055894851685
+  ]
+}

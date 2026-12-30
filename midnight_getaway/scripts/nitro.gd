@@ -51,6 +51,7 @@ func step(delta: float, wanted: bool, accelerating: bool, steer: float) -> void:
 		earn(DRIFT_RATE * delta)
 	_car.boosting = burning
 	for flame in _flames:
+		flame.position.z = -2.75 - _car.extra_length
 		flame.emitting = burning
 
 

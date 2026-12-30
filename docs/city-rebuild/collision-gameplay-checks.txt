@@ -1,0 +1,69 @@
+pass  tapping R on the menu starts a run
+pass  tapping R during a run does nothing
+pass  holding R restarts
+pass  Esc pauses
+pass  holding R while paused restarts
+pass  the parked car can be stolen
+pass  E gets in
+pass  W drives
+pass  E gets out
+pass  a stopped police car knocks nobody down
+pass  a moving police car does
+pass  police hits aren't the player's
+pass  the player's hits count
+pass  the game's camera is back after loading
+pass  holding Q on foot looks behind
+pass  letting go looks ahead again
+pass  dragging right on foot turns right
+pass  the view follows the car
+pass  holding Q in the car looks behind
+pass  dragging right in the car turns right
+pass  the view drifts back
+pass  the minimap is up during a run
+pass  up on the map is ahead
+pass  right on the map is right
+pass  far things sit on the rim
+pass  looking behind doesn't turn the map
+pass  the amber areas match what police really see
+pass  amber areas show while hidden
+pass  the music is quiet before the police are called
+pass  it opens up with the first patrol car
+pass  it follows the wanted level
+pass  higher levels sound clearer
+pass  the music slider works while paused
+pass  the music setting is saved
+pass  it leaves the main volume alone
+pass  a run can end BUSTED!
+pass  the music cuts to a rumble
+pass  a run can end WRECKED!
+pass  the music cuts to a rumble
+pass  escaping ends the run with a bonus
+pass  a new best is saved
+pass  tapping R on the results starts again
+bot: 3 runs ended, wanted level 1, top speed 36 m/s
+pass  the bot's car stays in the city
+pass  the bot gets up to speed
+FAIL  the police turn up and get serious
+pass  runs end
+pass  the bus can be left and got back into
+pass  every kind of vehicle can be stolen
+pass  the sports car is the fastest and the bus the slowest
+pass  the bus loses least in a crash and the hatchback most
+pass  the convertible is itself again after a bus
+FAILED  50 of 51 checks
+Smoke test failed (exit 1). Last lines:
+bot: 3 runs ended, wanted level 1, top speed 36 m/s
+pass  the bot's car stays in the city
+pass  the bot gets up to speed
+FAIL  the police turn up and get serious
+pass  runs end
+pass  the bus can be left and got back into
+pass  every kind of vehicle can be stolen
+pass  the sports car is the fastest and the bus the slowest
+pass  the bus loses least in a crash and the hatchback most
+pass  the convertible is itself again after a bus
+FAILED  50 of 51 checks
+WARNING: 4 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2609)
+ERROR: 2 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)

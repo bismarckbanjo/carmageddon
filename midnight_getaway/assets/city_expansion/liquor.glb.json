@@ -1,0 +1,17 @@
+{
+  "source": "/Users/michaellast/models/city-building/Meshy_AI_Corner_Liquor_Store_20261208_texture.glb",
+  "source_sha256": "aeb7ae2ef02fbe19038465f93c0b8b8f87f015d17376faf61fb1e3bb6813f4a1",
+  "output_sha256": "015941e3696725affe6a7c5600639e0c7eb621c9072d3a50d85aabb3b3a3732f",
+  "source_triangles": 2820960,
+  "triangles": 15999,
+  "texture_limit": 2048,
+  "bytes": 2142208,
+  "boundary_edges": 6,
+  "nonmanifold_edges": 4,
+  "reskin": false,
+  "dimensions": [
+    1.902083158493042,
+    0.7702279090881348,
+    1.589107871055603
+  ]
+}

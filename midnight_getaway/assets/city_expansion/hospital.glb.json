@@ -1,0 +1,17 @@
+{
+  "source": "/Users/michaellast/models/city-building/Meshy_AI_modern_large_hospital_3d_20261213_image-to-3d-texture.glb",
+  "source_sha256": "9ead75456e10b54c8fe5b66a92dfce4c370689910065875eefd173c9f1e22b2a",
+  "output_sha256": "a3ebbbfb78b275284be7f0040baa815b121b46dd7dbadfed6cc027793e0486ff",
+  "source_triangles": 2343842,
+  "triangles": 16000,
+  "texture_limit": 2048,
+  "bytes": 1834152,
+  "boundary_edges": 0,
+  "nonmanifold_edges": 0,
+  "reskin": false,
+  "dimensions": [
+    1.9027247428894043,
+    1.6398119926452637,
+    1.1822607517242432
+  ]
+}

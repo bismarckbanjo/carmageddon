@@ -1,0 +1,53 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+SIZE sedan (2.078465, 1.353066, 4.853825)
+SIZE hatchback (1.884215, 1.317458, 3.806067)
+SIZE suv (2.427768, 1.757029, 4.840752)
+SIZE sports (2.075197, 1.328714, 4.564013)
+SIZE taxi (2.078465, 1.507034, 4.853825)
+SIZE bus (3.147503, 3.4, 9.828362)
+pass  all seven garages and seven gas stations use profiles
+pass  convertible enters and reverses out of fitting garage bays (14)
+pass  convertible enters gas forecourts with sufficient clearance
+pass  sedan enters and reverses out of fitting garage bays (14)
+pass  sedan enters gas forecourts with sufficient clearance
+pass  hatchback enters and reverses out of fitting garage bays (14)
+pass  hatchback enters gas forecourts with sufficient clearance
+pass  suv enters and reverses out of fitting garage bays (14)
+pass  suv enters gas forecourts with sufficient clearance
+pass  sports enters and reverses out of fitting garage bays (14)
+pass  sports enters gas forecourts with sufficient clearance
+pass  taxi enters and reverses out of fitting garage bays (14)
+pass  taxi enters gas forecourts with sufficient clearance
+pass  bus enters and reverses out of fitting garage bays (8)
+pass  bus stopped by insufficient garage clearance (6)
+pass  bus enters gas forecourts with sufficient clearance
+pass  bus stopped at low gas canopies (3)
+pass  closed garage door remains solid
+pass  garage pier remains solid
+pass  garage office wall remains solid
+pass  gas pump island remains solid
+pass  gas shop remains solid
+pass  high-speed movement cannot tunnel through thin post
+pass  exact-centre overlap has a finite escape
+pass  rotated front corner hits solid obstacle
+pass  close parallel wall pass does not snag
+pass  throttle-driven car crosses curb into open bay
+pass  car can cross gas forecourt between shop and pumps
+pass  lamp pole remains solid
+pass  traffic signal head is elevated
+pass  car clears elevated signal head
+pass  bus hits elevated signal head
+pass  pedestrians are not blocked by garage roof
+pass  pedestrians avoid pump island
+pass  camera rise stays below garage roof
+pass  sight line through open garage bay
+pass  sight line blocked by office wall
+pass  police navigation accepts open bay
+pass  police feelers ignore roof above open bay
+pass  police navigation rejects central pier
+pass  traffic wreck is not expelled by garage roof
+pass  sliding traffic cannot tunnel through thin post
+pass  native physics ray passes through bay
+pass  native physics ray hits pump
+COLLISION CHECKS PASSED 44/44

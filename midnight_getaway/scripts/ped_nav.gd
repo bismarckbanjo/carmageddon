@@ -10,6 +10,7 @@ const CELL: float = 12.0
 const CELL_MARGIN: float = 4.0 ## Longest look-ahead that _near() covers.
 
 var _pads: Array[Rect2] = []
+var _walks: Array[Rect2] = []
 var _curb_height: float = 0.0
 var _obstacles: Array[Rect2] = []
 var _all := PackedInt32Array()
@@ -20,8 +21,11 @@ var _links: Array[PackedInt32Array] = []
 
 func _init(city: CityBuilder) -> void:
 	_pads = city.sidewalks
+	_walks = city.walks
 	_curb_height = city.CURB_HEIGHT
 	for box in city.colliders:
+		if box.position.y >= 1.8 + city.CURB_HEIGHT:
+			continue
 		_obstacles.append(Rect2(box.position.x, box.position.z, box.size.x, box.size.z))
 	for post in city.lamp_posts:
 		_obstacles.append(Rect2(post - Vector2.ONE * POST_RADIUS, Vector2.ONE * POST_RADIUS * 2.0))
@@ -39,7 +43,7 @@ func ground_height(pos: Vector3) -> float:
 
 ## World point of a corner; `inset` is how far in from the curb this ped likes to walk.
 func corner_point(node: int, inset: float) -> Vector3:
-	var pad: Rect2 = _pads[node / 4]
+	var pad: Rect2 = _walks[node / 4]
 	var p: Vector2 = pad.get_center() + _block_corner[node] * (pad.size * 0.5 - Vector2.ONE * inset)
 	return Vector3(p.x, 0.0, p.y)
 
@@ -176,7 +180,7 @@ func _first_hit(pos: Vector3, dir: Vector3, reach: float, candidates: PackedInt3
 
 func _link_corners() -> void:
 	const CORNERS: Array[Vector2] = [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
-	for pad in _pads.size():
+	for pad in _walks.size():
 		for c in 4:
 			_block_corner.append(CORNERS[c])
 			_links.append(PackedInt32Array([pad * 4 + (c + 1) % 4, pad * 4 + (c + 3) % 4]))

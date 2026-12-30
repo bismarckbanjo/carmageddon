@@ -8,3 +8,12 @@
 build/
 
 *.log
+
+# Rebuilt city models and inspection renders are local, not backed up by git.
+# Sources remain in ~/models; tools/city_assets.json + rebuild script reproduce them.
+midnight_getaway/assets/city_expansion/*.glb
+midnight_getaway/assets/city_expansion/*.jpg
+midnight_getaway/assets/city_expansion/*.png
+midnight_getaway/assets/city_expansion/*.import
+docs/city-rebuild/**/*.png
+docs/city-rebuild/**/*.jpg

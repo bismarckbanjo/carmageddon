@@ -28,9 +28,11 @@ func _ready() -> void:
 	await _check_stealing()
 	await _check_hits()
 	await _check_camera()
+	await _check_minimap()
 	await _check_music()
 	await _check_game_over()
 	await _check_bot()
+	await _check_vehicles()
 	print("%s  %d of %d checks" % ["ALL PASSED" if failed == 0 else "FAILED", checks - failed, checks])
 	get_tree().quit(1 if failed > 0 else 0)
 
@@ -144,6 +146,53 @@ func _check_camera() -> void:
 	_check("the view drifts back", ahead.dot(-cam.global_basis.z) > 0.95)
 
 
+func _check_minimap() -> void:
+	game._start_game()
+	var map: Minimap = game.hud.minimap
+	await _wait(1.0)
+	_check("the minimap is up during a run", map.visible and not map.showing_sight)
+	var fwd := Vector3(sin(game.chase_cam.foot_yaw), 0.0, cos(game.chase_cam.foot_yaw))
+	var me: Vector3 = game.theft.where()
+	_check("up on the map is ahead", map.spot(me + fwd * 50.0).distance_to(Vector2(0.0, -50.0)) < 1.0)
+	_check("right on the map is right", map.spot(me + fwd.cross(Vector3.UP) * 50.0).distance_to(Vector2(50.0, 0.0)) < 1.0)
+	_check("far things sit on the rim", absf(map.pinned(me + fwd * 200.0).length() - Minimap.RADIUS) < 0.1)
+	_key(KEY_Q, true)
+	await _wait(0.5)
+	_check("looking behind doesn't turn the map", map.spot(me + fwd * 50.0).distance_to(Vector2(0.0, -50.0)) < 1.0)
+	_key(KEY_Q, false)
+	await _wait(0.1)
+
+	game.set_physics_process(false)
+	game.police.report(0.0)
+	var unit: PatrolAI = game.police.units[0]
+	var player_was: Vector3 = game.player.global_position
+	var wrong: int = 0
+	var seen: int = 0
+	for i in 600:
+		if i % 20 == 0:
+			var road: float = CityBuilder.ROAD_CENTERS.pick_random()
+			unit.global_position = Vector3(road, 0.0, randf_range(-110.0, 110.0))
+			unit.yaw = randf_range(-PI, PI)
+		game.player.global_position = unit.global_position + Vector3(randf_range(-65.0, 65.0), 0.0, randf_range(-65.0, 65.0))
+		var shape: PackedVector2Array = map.sight_shape(unit.global_position, unit.yaw, PoliceManager.SIGHT_AHEAD, PoliceManager.SIGHT_BEHIND)
+		var at := Vector2(game.player.global_position.x, game.player.global_position.z)
+		var really: bool = game.police._player_in_sight()
+		seen += int(really)
+		wrong += int(Geometry2D.is_point_in_polygon(at, shape) != really)
+	game.player.global_position = player_was
+	game.set_physics_process(true)
+	print("minimap: %d of 600 spots seen, %d drawn wrong" % [seen, wrong])
+	_check("the amber areas match what police really see", seen > 100 and wrong <= 6)
+
+	game._start_game()
+	game.police.report(0.0)
+	await _wait(0.1)
+	game.police._unseen_time = 100.0
+	game.police.units[0].reset_pose(Vector3(90.0, 0.0, 90.0) if game.theft.where().x < 0.0 else Vector3(-90.0, 0.0, 90.0), 0.0)
+	await _wait(0.1)
+	_check("amber areas show while hidden", map.showing_sight and not game.police.in_contact)
+
+
 func _drag(pixels: float) -> void:
 	var event := InputEventMouseMotion.new()
 	event.button_mask = MOUSE_BUTTON_MASK_LEFT
@@ -254,3 +303,59 @@ func _blocked(turn: float) -> bool:
 		if box.grow(2.2).has_point(ahead + Vector3.UP * 0.5):
 			return true
 	return false
+
+
+## Steals one of each and compares them.
+func _check_vehicles() -> void:
+	for action: String in ["move_forward", "steer_left", "steer_right"]:
+		Input.action_release(action)
+	var speeds: Dictionary = {}
+	var shoves: Dictionary = {}
+	var missed: Array[String] = []
+	for kind: String in StolenRide.CARS:
+		game._start_game()
+		if kind == StolenRide.CONVERTIBLE:
+			game.theft.target = game.theft.left_cars[0]
+			game.theft.get_in()
+		else:
+			var car: TrafficCar = game.traffic.cars.filter(func(c: TrafficCar) -> bool: return c.kind == kind)[0]
+			var door: float = car.half_length - CarTheft.BUS_NOSE if kind == "bus" else 0.0
+			game.theft.walker.place(car.global_position + car.forward() * door + TrafficCar.right_of(car.forward()) * (car.radius + 0.9), car.yaw)
+			car.hold()
+			await _wait(0.1)
+			await _press(KEY_E, 0.1)
+		await _wait(2.5)
+		if game.theft.on_foot or game.theft.ride.kind != kind:
+			missed.append(kind)
+			continue
+		var player: CarController = game.player
+		game.set_physics_process(false)
+		var walls: Array[AABB] = player.colliders
+		player.colliders = []
+		player.arena_half = 100000.0
+		player.reset_pose(Vector3.ZERO, 0.0)
+		for i in 900:
+			player.step_drive(1.0 / 60.0, 1.0, 0.0, false)
+		speeds[kind] = player.forward_speed
+		player.colliders = walls
+		player.arena_half = CityBuilder.ARENA_HALF
+		# Into the back of a sedan.
+		var sedan: TrafficCar = game.traffic.cars.filter(func(c: TrafficCar) -> bool: return c.kind == "sedan")[0]
+		sedan.place(Vector2i(1, 1), Vector2i(1, 2), Vector2i(1, 3), 0.5)
+		sedan.velocity = Vector3.ZERO
+		player.reset_pose(sedan.global_position - Vector3(0.0, 0.0, player.hit_circles[-1] + player.hit_radius + sedan.half_length - 0.2), 0.0)
+		player.velocity = Vector3(0.0, 0.0, 20.0)
+		game.traffic._hit_by(player, true)
+		shoves[kind] = player.velocity.z
+		game.set_physics_process(true)
+		if kind == "bus":
+			player.velocity = Vector3.ZERO
+			player.forward_speed = 0.0
+			await _press(KEY_E, 0.1)
+			await _wait(1.0)
+			_check("the bus can be left and got back into", game.theft.on_foot and game.theft.target is Dictionary and game.theft.target["kind"] == "bus")
+	_check("every kind of vehicle can be stolen %s" % ", ".join(missed), missed.is_empty())
+	_check("the sports car is the fastest and the bus the slowest", speeds.values().max() == speeds["sports"] and speeds.values().min() == speeds["bus"])
+	_check("the bus loses least in a crash and the hatchback most", shoves.values().max() == shoves["bus"] and shoves.values().min() == shoves["hatchback"])
+	game._start_game()
+	_check("the convertible is itself again after a bus", game.player.extra_length == 0.0 and game.player.mass == 1.0 and game.player.wall_circles.size() == 1)

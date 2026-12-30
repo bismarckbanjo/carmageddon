@@ -1,0 +1,17 @@
+{
+  "source": "/Users/michaellast/models/roads/Meshy_AI_Road_Barrier_20261113_texture.glb",
+  "source_sha256": "93311b7991c4b8fb14b77f44847e2283dc6ba41fe1a69652eeff248bc4c3d850",
+  "output_sha256": "87d9c3c314e259049bb4c1e9b51fbc117b939729e3b0159f284c707b2afff8f5",
+  "source_triangles": 85146,
+  "triangles": 1800,
+  "texture_limit": 512,
+  "bytes": 171528,
+  "boundary_edges": 0,
+  "nonmanifold_edges": 0,
+  "reskin": false,
+  "dimensions": [
+    1.902069330215454,
+    0.6583888530731201,
+    1.0174344778060913
+  ]
+}

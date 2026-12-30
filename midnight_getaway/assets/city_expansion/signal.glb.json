@@ -1,0 +1,17 @@
+{
+  "source": "/Users/michaellast/models/roads/Meshy_AI_Traffic_Light_20261113_texture.glb",
+  "source_sha256": "a8b3dcff023e21db33cffc1fdfaa601e3841699879ea23ca5d78eab3691dd94f",
+  "output_sha256": "bcb01b21a23f3b2b301344f9cf592fdc403b2d588fe2320d2dc9d213a4294786",
+  "source_triangles": 314106,
+  "triangles": 1798,
+  "texture_limit": 512,
+  "bytes": 172672,
+  "boundary_edges": 0,
+  "nonmanifold_edges": 0,
+  "reskin": false,
+  "dimensions": [
+    0.7173641920089722,
+    0.5638303756713867,
+    1.902557611465454
+  ]
+}

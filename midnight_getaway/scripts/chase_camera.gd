@@ -74,6 +74,12 @@ func screen_angle(from: Vector3, to: Vector3) -> float:
 	return Vector2(view.x, view.z).angle_to(Vector2(way.x, way.z))
 
 
+## The way the player is going, wherever they are looking.
+func heading(on_foot: bool) -> float:
+	# In a car, the direction of travel more than the nose, so a drift is seen side-on.
+	return foot_yaw if on_foot else _player.yaw - _player.slide * 0.7
+
+
 ## Behind the menu: swings to and fro on the street side of the parked car.
 func show_menu(delta: float) -> void:
 	_orbit_time += delta * 0.28
@@ -98,12 +104,11 @@ func follow(delta: float, on_foot: bool) -> void:
 
 func _follow_car(delta: float, cut: bool) -> void:
 	var mode: Dictionary = MODES[_mode]
-	# Follow the direction of travel more than the nose, so a drift is seen side-on.
-	var cam_yaw: float = _player.yaw - _player.slide * 0.7 + look.yaw + (PI if look.behind else 0.0)
+	var cam_yaw: float = heading(false) + look.yaw + (PI if look.behind else 0.0)
 	var fwd := Vector3(sin(cam_yaw), 0.0, cos(cam_yaw))
 	var zoom: float = minf(2.6, absf(_player.forward_speed) * 0.075)
-	var back: float = float(mode["dist"]) + zoom
-	var target_pos: Vector3 = _player.global_position - fwd * back * cos(look.pitch) + Vector3.UP * _height(float(mode["height"]) + zoom * 0.25, back)
+	var back: float = float(mode["dist"]) + zoom + _player.extra_length * 2.4
+	var target_pos: Vector3 = _player.global_position - fwd * back * cos(look.pitch) + Vector3.UP * _height(float(mode["height"]) + zoom * 0.25 + _player.extra_length * 0.7, back)
 	_pos = target_pos if cut else _pos.lerp(target_pos, minf(1.0, delta * 6.5))
 	var wanted: Vector3 = _pos
 
@@ -136,6 +141,8 @@ func _place(anchor: Vector3, wanted: Vector3, delta: float) -> void:
 	var pos: Vector3 = anchor.lerp(wanted, _arm)
 	# Rise a little when close, to see over the car.
 	pos.y += (1.0 - _arm) * 2.2
+	# The close-camera lift must also stay below a canopy/lintel.
+	pos = anchor.lerp(pos, _clear_fraction(anchor, pos))
 	global_position = pos
 
 
@@ -147,7 +154,7 @@ func _clear_fraction(from: Vector3, to: Vector3) -> float:
 	for box in _obstacles:
 		var hit: Variant = box.intersects_segment(from, to)
 		if hit != null:
-			clear = minf(clear, from.distance_to(hit) / length)
+			clear = minf(clear, maxf(0.0, from.distance_to(hit) - 0.01) / length)
 	# Perimeter walls
 	var limit: float = CityBuilder.ARENA_HALF - CLEARANCE
 	for axis: int in [Vector3.AXIS_X, Vector3.AXIS_Z]:

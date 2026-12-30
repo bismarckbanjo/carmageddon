@@ -24,6 +24,8 @@ var mass: float = 0.7 ## Player and patrol cars are 1.
 var cruise: float = 11.0
 var radius: float = 1.0
 var offsets: Array[float] = [] ## Collision circles along the car's length.
+var wall_half := Vector2(1.0, 2.4)
+var wall_height: float = 1.6
 var half_length: float = 2.4
 var speed: float = 0.0
 var yaw: float = 0.0
@@ -68,6 +70,8 @@ func build(car_kind: String, model: Node3D, wheels: Array[Node3D], lights: MeshI
 	_wheels = wheels
 	_lights = lights
 	_lights_off = lights_off
+	wall_half = Vector2(size.x, size.z) * 0.5
+	wall_height = size.y
 	half_length = size.z * 0.5
 	radius = minf(size.x * 0.5, 1.7)
 	var reach: float = half_length - radius

@@ -1,6 +1,6 @@
 # Midnight Getaway v2 (Godot 4)
 
-A ready-to-open **Godot 4.x** 3D getaway chase project featuring your rigged convertible, rigged patrol car, 7 real city/bus models, and **14 kinds of destructible pedestrian** with Carmageddon-style shatter physics and combo scoring.
+A ready-to-open **Godot 4.x** 3D getaway chase project featuring your rigged convertible, rigged patrol car, an expanded 25-block city built from 12 optimized building types, six street props, supplied ground textures, and a city bus, and **14 kinds of destructible pedestrian** with Carmageddon-style shatter physics and combo scoring.
 
 ## Quick Start
 1. Open **Godot 4.8**, click **Import**, and select `midnight_getaway/project.godot`.
@@ -43,14 +43,17 @@ At load, `scripts/ped_rig.gd` merges each model into one mesh, builds a 21-bone 
 
 ## Included Vehicles & City Assets
 - `assets/vehicles/` — Full-resolution 2K rigged `convertible_rigged.glb` and `patrol_rigged.glb` with steering/spin wheel pivots, headlights, brake lights, and flashing red/blue police lightbar.
-- `assets/city/` — `empire_state.glb`, `brick_corner.glb`, `sunlit_brick.glb`, `tokyo_tower.glb`, `modern_wide.glb`, `modern_tall.glb`, and `city_bus.glb`. *(The two >45 MiB Cyber Front buildings weren't synced; if you optimize them locally, drop them into `assets/city/` and register them in `scripts/city_builder.gd`.)*
+- `assets/city_expansion/` — 12 prepared building models and six road props; `assets/surfaces/` holds the supplied ground textures at 1K. The 372m-wide city has 25 interior blocks and 36 junctions. `scripts/city_builder.gd` contains the block, perimeter and skyline placement tables. Buildings use uniform scaling; gas stations and open garages use height-aware collision profiles. See [collision polish](../docs/city-rebuild/collisions.md) for clearance checks and limits. `assets/city/` retains the original assets and the city bus. Preparation, inspection evidence, local asset storage and rebuild commands are in [the city rebuild report](../docs/city-rebuild/README.md).
 
 ### Stealing a car
 
 - A run starts on foot with no wanted level and no police. Nothing happens until you steal something, and the clock starts with the theft.
 - The convertible is parked nearby. You can also step in front of a moving car: the driver stops, and is pulled out when you get in. Buses can't be stolen.
 - The theft is reported after 20 seconds, or 3 seconds after you run someone over. Then the first patrol car heads for where you were at that moment, at wanted level 1.
-- Each kind of car has its own top speed, acceleration and toughness (`CARS` in `scripts/stolen_ride.gd`). Sports cars are quick but fragile, SUVs slow but tough. Only the convertible sheds parts; the others just dent.
+- Each vehicle drives its own way: speed, pickup, brakes, steering, body roll, drifting, toughness and engine note are all in `CARS` in `scripts/stolen_ride.gd`. Sports cars are the fastest but break easily, hatchbacks turn tightest, SUVs and taxis run wide in fast corners, and the bus is slow, huge and nearly unbreakable.
+- Weight (`mass`) decides who gives way in a crash, how much a roadblock slows you and how much each police ram adds to the bust meter. SUVs and buses also spin patrol cars out (`SPIN_OUT` in `scripts/police_manager.gd`). Heavy vehicles only shrug the police off while they keep moving.
+- Get into a bus at the front. Its wall clearance uses its full width, length and height; car-to-car contacts retain the existing circles (`fit` in `scripts/car_controller.gd`).
+- Only the convertible sheds parts; the others just dent.
 - `scripts/on_foot.gd` moves and animates the player. The starting places and reach are constants in `scripts/car_theft.gd`, which handles stealing cars, getting out and the cars left behind. The report timings are in `scripts/game_manager.gd`.
 
 ### Switching cars
@@ -78,9 +81,10 @@ At load, `scripts/ped_rig.gd` merges each model into one mesh, builds a 21-bone 
 
 ### Escaping
 
-- Patrol cars need line of sight (60 m ahead, 20 m behind). When they lose it, they search around the last known position and slow for sharp turns, so quick changes of direction shake them off.
+- Patrol cars need line of sight (60 m ahead, 20 m behind). When they lose it, they search around the last known position and slow for sharp turns, so quick changes of direction shake them off. With a building in the way they go round by the junctions, and they pull up beside a player who has stopped.
 - Staying hidden for 5.5 to 7.5 seconds drops the wanted level by one. At level 1, a witness gives the player away after 12 seconds.
 - Reaching level 3 opens a getaway point at the edge of town, shown by an arrow and a beam of light (`scripts/getaway_point.gd`). Reaching it unseen ends the run as an escape, with 50% added to the score.
+- The minimap at the bottom right covers 90 m around you, with up as the way you're heading (`scripts/minimap.gd`). Red arrows are police and red bars are roadblocks. While you're out of sight, amber areas show what the police can see. The green dot is the getaway, blue is the nearest repair once the car needs one, and the white square is the last car you left.
 - Driving earns only 20% of the usual points while out of sight.
 
 ### Car damage
@@ -106,7 +110,7 @@ At load, `scripts/ped_rig.gd` merges each model into one mesh, builds a 21-bone 
 - smashing barricades (15)
 
 ### Traffic
-- 20 cars and 2 buses drive the avenues (`scripts/traffic.gd`, `scripts/traffic_car.gd`). They keep right, take turns at junctions, stop for people and roadblocks, and turn round if the road is shut.
+- 50 cars and 5 buses drive the avenues (`scripts/traffic.gd`, `scripts/traffic_car.gd`). They keep right, take turns at junctions, stop for people and roadblocks, and turn round if the road is shut.
 - Drivers pull over and honk when you bear down on them.
 - Passing a car at speed with about a metre to spare is a near miss: 60 points and some nitro.
 - A tap just stops a car. A harder hit throws it, and it can take other cars and pedestrians with it. Your car loses health and speed too, and buses are much heavier. Wrecks are cleared once they're out of sight.
@@ -137,6 +141,14 @@ On the handbrake the nose turns first and the car's direction of travel follows,
 - `scripts/save_file.gd` reads and writes the save. The best score is saved to `user://save.cfg` when a run ends, restarts or the game closes. The sound and volume settings are kept there too.
 
 ## Model Repair (`tools/`)
-Every building and bus model, and the two older pedestrians, have already been repaired; don't run these on them again. New people go through `prepare_person.py` instead (see Destructible Pedestrians). For a new decimated building, run them once on the original GLB before importing:
+Every building and bus model, and the two older pedestrians, have already been repaired; don't run these on them again. New people go through `prepare_person.py` instead (see Destructible Pedestrians). To add a building, run the full-size Meshy model through `prepare_building.py`, then give it a plot in one of the tables at the top of `scripts/city_builder.gd`:
+
+```bash
+blender -b -P tools/prepare_building.py -- building.glb assets/city/name.glb
+```
+
+It cuts the model to 20,000 triangles and paints a new texture from the original, so windows and bricks stay straight. Look at the result: if it comes out crumpled, add `--reskin`, which wraps the model in one closed skin first. After Godot imports it, set the texture's compress mode to VRAM Compressed and turn mipmaps on, like the others.
+
+The two older tools repair a building that was already cut down badly:
 - `close_mesh_cracks.py` closes the gaps along texture seams.
-- `add_building_core.py` then adds a dark inner core to box-shaped buildings that are missing facade panels, so the sky doesn't show through. Used on all buildings except `empire_state`.
+- `add_building_core.py` then adds a dark inner core to box-shaped buildings that are missing facade panels, so the sky doesn't show through.

@@ -18,12 +18,14 @@ var _spin: float = 0.0
 
 func setup(colliders: Array[AABB]) -> void:
 	# Junctions and the outer road. The inner mid-blocks are left for roadblocks.
-	var along: Array[float] = [-90.0, -60.0, -30.0, 0.0, 30.0, 60.0, 90.0]
+	var along: Array[float] = CityBuilder.ROAD_CENTERS.duplicate()
+	along.append_array(CityBuilder.BLOCKS)
+	var edge: float = CityBuilder.ROAD_CENTERS.back()
 	for x in along:
 		for z in along:
 			var on_x_road: bool = CityBuilder.ROAD_CENTERS.has(z)
 			var on_z_road: bool = CityBuilder.ROAD_CENTERS.has(x)
-			var outer: bool = absf(x) == 90.0 or absf(z) == 90.0
+			var outer: bool = absf(x) == edge or absf(z) == edge
 			var spot := Vector3(x, 0.0, z)
 			if (on_x_road and on_z_road) or (outer and (on_x_road or on_z_road)):
 				if not colliders.any(func(box: AABB) -> bool: return box.grow(RADIUS).has_point(spot)):

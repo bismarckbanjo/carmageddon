@@ -13,6 +13,7 @@ const RAM_DAMAGE: float = 0.2 ## Per m/s of closing speed.
 const BARRICADE_DAMAGE: float = 5.0
 const WEAR_BELOW: float = 60.0 ## Handling and smoke start here.
 const FIRE_BELOW: float = 25.0
+const HOOD := Vector3(0.0, 0.85, 1.7)
 
 var health: float = MAX_HEALTH
 var frailty: float = 1.0 ## Some cars take crashes better than others.
@@ -80,6 +81,12 @@ func is_wrecked() -> bool:
 	return health <= 0.0
 
 
+## Smoke comes from the front, which is further forward on a bus.
+func move_hood(extra: float) -> void:
+	for puffs: CPUParticles3D in [_smoke, _fire]:
+		puffs.position.z = HOOD.z + extra
+
+
 func _refresh() -> void:
 	var wear: float = clampf((WEAR_BELOW - health) / WEAR_BELOW, 0.0, 1.0)
 	_car.wear = wear
@@ -92,7 +99,7 @@ func _refresh() -> void:
 
 func _make_puffs(mat: StandardMaterial3D, amount: int, lifetime: float, size: float, rise: float) -> CPUParticles3D:
 	var puffs := CPUParticles3D.new()
-	puffs.position = Vector3(0.0, 0.85, 1.7) # Hood
+	puffs.position = HOOD
 	puffs.local_coords = false
 	puffs.amount = amount
 	puffs.lifetime = lifetime
