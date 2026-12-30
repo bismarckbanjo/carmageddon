@@ -1,6 +1,6 @@
 # Midnight Getaway v2 (Godot 4)
 
-A ready-to-open **Godot 4.x** 3D getaway chase project featuring your rigged convertible, rigged patrol car, 32 real buildings and a city bus, and **14 kinds of destructible pedestrian** with Carmageddon-style shatter physics and combo scoring.
+A ready-to-open **Godot 4.x** 3D getaway chase project featuring your rigged convertible, rigged patrol car, an expanded 25-block city built from 12 optimized building types, six street props, supplied ground textures, and a city bus, and **14 kinds of destructible pedestrian** with Carmageddon-style shatter physics and combo scoring.
 
 ## Quick Start
 1. Open **Godot 4.8**, click **Import**, and select `midnight_getaway/project.godot`.
@@ -43,7 +43,7 @@ At load, `scripts/ped_rig.gd` merges each model into one mesh, builds a 21-bone 
 
 ## Included Vehicles & City Assets
 - `assets/vehicles/` — Full-resolution 2K rigged `convertible_rigged.glb` and `patrol_rigged.glb` with steering/spin wheel pivots, headlights, brake lights, and flashing red/blue police lightbar.
-- `assets/city/` — 32 buildings and `city_bus`. The tables at the top of `scripts/city_builder.gd` say what stands where: `DOWNTOWN` for the nine blocks, `EDGE`, `STREET_ENDS` and `CORNERS` for the row along the wall, `SKYLINE` for what stands behind it. Each building is made as big as its plot allows. They are solid all the way through, the parking garage and gas station included. Openings wide enough for a car get bollards, which people can walk between.
+- `assets/city_expansion/` — 12 prepared building models and six road props; `assets/surfaces/` holds the supplied ground textures at 1K. The 372m-wide city has 25 interior blocks and 36 junctions. `scripts/city_builder.gd` contains the block, perimeter and skyline placement tables. Buildings use uniform scaling; gas stations and open garages use height-aware collision profiles. See [collision polish](../docs/city-rebuild/collisions.md) for clearance checks and limits. `assets/city/` retains the original assets and the city bus. Preparation, inspection evidence, local asset storage and rebuild commands are in [the city rebuild report](../docs/city-rebuild/README.md).
 
 ### Stealing a car
 
@@ -52,7 +52,7 @@ At load, `scripts/ped_rig.gd` merges each model into one mesh, builds a 21-bone 
 - The theft is reported after 20 seconds, or 3 seconds after you run someone over. Then the first patrol car heads for where you were at that moment, at wanted level 1.
 - Each vehicle drives its own way: speed, pickup, brakes, steering, body roll, drifting, toughness and engine note are all in `CARS` in `scripts/stolen_ride.gd`. Sports cars are the fastest but break easily, hatchbacks turn tightest, SUVs and taxis run wide in fast corners, and the bus is slow, huge and nearly unbreakable.
 - Weight (`mass`) decides who gives way in a crash, how much a roadblock slows you and how much each police ram adds to the bust meter. SUVs and buses also spin patrol cars out (`SPIN_OUT` in `scripts/police_manager.gd`). Heavy vehicles only shrug the police off while they keep moving.
-- Get into a bus at the front. It uses several collision circles along its length (`fit` in `scripts/car_controller.gd`).
+- Get into a bus at the front. Its wall clearance uses its full width, length and height; car-to-car contacts retain the existing circles (`fit` in `scripts/car_controller.gd`).
 - Only the convertible sheds parts; the others just dent.
 - `scripts/on_foot.gd` moves and animates the player. The starting places and reach are constants in `scripts/car_theft.gd`, which handles stealing cars, getting out and the cars left behind. The report timings are in `scripts/game_manager.gd`.
 
@@ -110,7 +110,7 @@ At load, `scripts/ped_rig.gd` merges each model into one mesh, builds a 21-bone 
 - smashing barricades (15)
 
 ### Traffic
-- 20 cars and 2 buses drive the avenues (`scripts/traffic.gd`, `scripts/traffic_car.gd`). They keep right, take turns at junctions, stop for people and roadblocks, and turn round if the road is shut.
+- 50 cars and 5 buses drive the avenues (`scripts/traffic.gd`, `scripts/traffic_car.gd`). They keep right, take turns at junctions, stop for people and roadblocks, and turn round if the road is shut.
 - Drivers pull over and honk when you bear down on them.
 - Passing a car at speed with about a metre to spare is a near miss: 60 points and some nitro.
 - A tap just stops a car. A harder hit throws it, and it can take other cars and pedestrians with it. Your car loses health and speed too, and buses are much heavier. Wrecks are cleared once they're out of sight.

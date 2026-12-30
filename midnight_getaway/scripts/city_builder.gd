@@ -3,13 +3,13 @@ class_name CityBuilder
 
 ## Builds the dusk/night asphalt street grid, lane markings, sidewalks,
 ## streetlamps, perimeter walls, and places the building and bus GLBs
-## grounded squarely at Y = 0.0 with matching StaticBody3D + AABB collision data.
+## grounded on the pavement with shared StaticBody3D + profiled AABB collision data.
 
-const ARENA_HALF: float = 126.0
+const ARENA_HALF: float = 186.0
 const CURB_HEIGHT: float = 0.24
 const BUS_FACING: float = -PI * 0.5 ## The bus model is built along X; this turns its front to +Z.
-const ROAD_CENTERS: Array[float] = [-90.0, -30.0, 30.0, 90.0]
-const BLOCKS: Array[float] = [-60.0, 0.0, 60.0]
+const ROAD_CENTERS: Array[float] = [-150.0, -90.0, -30.0, 30.0, 90.0, 150.0]
+const BLOCKS: Array[float] = [-120.0, -60.0, 0.0, 60.0, 120.0]
 const PAD: float = 34.0 ## Across the raised pavement of a block.
 const EDGE_PAD: float = 23.0 ## The blocks along the wall run from the outer road back to it.
 const EDGE_WALK: float = 5.0 ## Clear pavement in front of the buildings there.
@@ -19,7 +19,8 @@ const SET_BACK: float = 2.7 ## How far behind the building line a front can be a
 const BOLLARD_STEP: float = 1.9
 const BOLLARD_HEIGHT: float = 1.0
 
-const MODELS := "res://assets/city/%s.glb"
+const MODELS := "res://assets/city_expansion/%s.glb"
+const BUS_MODEL := "res://assets/city/city_bus.glb"
 
 # Which way a building's front looks.
 const S: float = 0.0
@@ -30,105 +31,65 @@ const W: float = -PI * 0.5
 ## What stands on each block: [model, left, back, right, front of its plot in metres from the
 ## middle of the block (X, then Z), which way it looks]. _place_in_plot() makes it fill the plot.
 const DOWNTOWN := {
-	Vector2(-60, -60): [
-		["high_rise", -13.8, -13.8, 13.8, 0.4, N],
-		["tenement", -13.8, 2.4, -3.9, 13.8, S],
-		["market", 1.0, 2.4, 13.8, 13.8, E],
-	],
-	Vector2(0, -60): [
-		["offices", -13.8, -13.8, -0.9, -4.0, N],
-		["town_station", 0.9, -13.8, 13.8, -4.0, N],
-		["city_hall", -13.8, -1.0, 13.8, 11.5, S],
-	],
-	Vector2(60, -60): [
-		["worn_flats", -13.8, -13.8, 8.0, -2.8, N],
-		["cinema", -13.8, -1.6, 1.6, 13.8, W],
-		["corner_flats", 3.4, -1.6, 13.8, 13.8, S],
-	],
-	Vector2(-60, 0): [
-		["corner_shop", -13.8, -13.8, -7.4, -4.8, N],
-		["mini_mart", -4.5, -13.8, 4.5, -4.8, N],
-		["night_shop", 5.0, -13.8, 13.8, -4.8, N],
-		["police_station", -13.8, -3.4, 13.8, 13.8, S],
-	],
-	Vector2(0, 0): [
-		["empire_state", -13.8, -13.8, 13.8, 1.0, N],
-		["clinic", -13.8, 3.0, 0.6, 13.8, S],
-		["small_clinic", 2.6, 3.0, 13.8, 13.8, S],
-	],
-	Vector2(60, 0): [
-		["hotel", -13.8, -13.8, 3.6, 13.8, W],
-		["night_shop", 5.4, -13.8, 13.8, -5.4, E],
-		["corner_shop", 5.4, -3.2, 13.8, 3.2, E],
-		["market", 5.4, 5.0, 13.8, 13.8, E],
-	],
-	Vector2(-60, 60): [
-		["bank", -13.8, -13.8, 0.6, 5.0, N],
-		["tile_offices", -13.8, 6.6, 0.6, 13.8, S],
-		["balcony_flats", 3.0, -13.8, 13.8, -0.8, E],
-		["tenement", 3.0, 0.8, 13.8, 13.8, E],
-	],
-	Vector2(0, 60): [
-		["parking_garage", -13.8, -13.8, 13.8, 3.4, N],
-		["grocery", -13.8, 5.0, -5.0, 13.8, S],
-		["mini_mart", -4.4, 5.0, 4.4, 13.8, S],
-		["small_clinic", 5.0, 5.0, 13.8, 13.8, S],
-	],
-	Vector2(60, 60): [
-		["brick_flats", -13.8, -13.8, 3.0, -0.6, N],
-		["red_flats", 4.4, -13.8, 13.8, -0.6, E],
-		["panel_flats", -13.8, 1.2, -0.6, 13.8, W],
-		["balcony_flats", 1.4, 1.2, 13.8, 13.8, S],
-	],
+	Vector2(-120, -120): [["brownstone", -13.8, -13.8, 13.8, -1.0, N], ["brick_apartments", -13.8, 1.0, 13.8, 13.8, S]],
+	Vector2(-60, -120): [["brick_apartments", -13.8, -13.8, 13.8, -1.0, N], ["deli", -13.8, 1.0, 13.8, 13.8, S]],
+	Vector2(0, -120): [["tower", -13.8, -13.8, 13.8, -1.0, N], ["brownstone", -13.8, 1.0, 13.8, 13.8, S]],
+	Vector2(60, -120): [["brownstone", -13.8, -13.8, 13.8, -1.0, N], ["corner", -13.8, 1.0, 13.8, 13.8, S]],
+	Vector2(120, -120): [["brick_apartments", -13.8, -13.8, 13.8, -1.0, N], ["brownstone", -13.8, 1.0, 13.8, 13.8, S]],
+	Vector2(-120, -60): [["corner", -13.8, -13.8, 13.8, -1.0, N], ["cafe", -13.8, 1.0, 13.8, 13.8, S]],
+	Vector2(-60, -60): [["tower", -13.8, -13.8, 13.8, -1.0, N], ["deli", -13.8, 1.0, 13.8, 13.8, S]],
+	Vector2(0, -60): [["hospital", -13.8, -13.8, 13.8, -1.0, N], ["cafe", -13.8, 1.0, 13.8, 13.8, S]],
+	Vector2(60, -60): [["tower", -13.8, -13.8, 13.8, -1.0, N], ["pizzeria", -13.8, 1.0, 13.8, 13.8, S]],
+	Vector2(120, -60): [["brownstone", -13.8, -13.8, 13.8, -1.0, N], ["liquor", -13.8, 1.0, 13.8, 13.8, S]],
+	Vector2(-120, 0): [["auto_shop", -13.8, -13.8, 13.8, -1.0, N], ["gas", -13.8, 1.0, 13.8, 13.8, S]],
+	Vector2(-60, 0): [["corner", -13.8, -13.8, 13.8, -1.0, N], ["liquor", -13.8, 1.0, 13.8, 13.8, S]],
+	Vector2(0, 0): [["tower", -13.8, -13.8, 13.8, -1.0, N], ["corner", -13.8, 1.0, 13.8, 13.8, S]],
+	Vector2(60, 0): [["pizzeria", -13.8, -13.8, 13.8, -1.0, N], ["cafe", -13.8, 1.0, 13.8, 13.8, S]],
+	Vector2(120, 0): [["hospital", -13.8, -13.8, 13.8, -1.0, N]],
+	Vector2(-120, 60): [["warehouse", -13.8, -13.8, 13.8, -1.0, N], ["auto_shop", -13.8, 1.0, 13.8, 13.8, S]],
+	Vector2(-60, 60): [["gas", -13.8, -13.8, 13.8, -1.0, N], ["liquor", -13.8, 1.0, 13.8, 13.8, S]],
+	Vector2(0, 60): [["corner", -13.8, -13.8, 13.8, -1.0, N], ["cafe", -13.8, 1.0, 13.8, 13.8, S]],
+	Vector2(60, 60): [["brick_apartments", -13.8, -13.8, 13.8, -1.0, N], ["deli", -13.8, 1.0, 13.8, 13.8, S]],
+	Vector2(120, 60): [["brownstone", -13.8, -13.8, 13.8, -1.0, N], ["pizzeria", -13.8, 1.0, 13.8, 13.8, S]],
+	Vector2(-120, 120): [["warehouse", -13.8, -13.8, 13.8, -1.0, N], ["gas", -13.8, 1.0, 13.8, 13.8, S]],
+	Vector2(-60, 120): [["auto_shop", -13.8, -13.8, 13.8, -1.0, N], ["warehouse", -13.8, 1.0, 13.8, 13.8, S]],
+	Vector2(0, 120): [["warehouse", -13.8, -13.8, 13.8, -1.0, N], ["corner", -13.8, 1.0, 13.8, 13.8, S]],
+	Vector2(60, 120): [["deli", -13.8, -13.8, 13.8, -1.0, N], ["brownstone", -13.8, 1.0, 13.8, 13.8, S]],
+	Vector2(120, 120): [["brick_apartments", -13.8, -13.8, 13.8, -1.0, N], ["corner", -13.8, 1.0, 13.8, 13.8, S]],
 }
 
-## The blocks along the wall, seen from the road with the city behind you, left to right:
-## [model, left, right]. Listed by the side of town they stand on, then by block.
 const EDGE := {
-	N: [
-		[["hospital", -16.0, 1.0], ["balcony_flats", 3.0, 16.0]],
-		[["fire_station", -16.0, 16.0]],
-		[["panel_flats", -16.0, -0.5], ["red_flats", 1.0, 16.0]],
-	],
-	E: [
-		[["corner_flats", -16.0, -4.5], ["hospital", -2.0, 16.0]],
-		[["high_rise", -16.0, 16.0]],
-		[["town_station", -16.0, 1.0], ["tenement", 3.0, 16.0]],
-	],
-	S: [
-		[["brick_towers", -16.0, 0.0], ["offices", 1.5, 16.0]],
-		[["worn_flats", -16.0, 16.0]],
-		[["gas_station", -16.0, 1.0], ["corner_flats", 4.0, 16.0]],
-	],
-	W: [
-		[["tile_offices", -16.0, 1.0], ["panel_flats", 2.0, 16.0]],
-		[["warehouse", -16.0, 0.5], ["grocery", 1.5, 16.0]],
-		[["brick_flats", -16.0, 1.0], ["red_flats", 2.0, 16.0]],
-	],
+ N: [[["brownstone", -16.0, 16.0]], [["brick_apartments", -16.0, 16.0]], [["hospital", -16.0, 16.0]], [["tower", -16.0, 16.0]], [["brownstone", -16.0, 16.0]]],
+ E: [[["tower", -16.0, 16.0]], [["corner", -16.0, 16.0]], [["hospital", -16.0, 16.0]], [["brick_apartments", -16.0, 16.0]], [["deli", -16.0, 16.0]]],
+ S: [[["warehouse", -16.0, 16.0]], [["auto_shop", -16.0, 16.0]], [["gas", -16.0, 16.0]], [["corner", -16.0, 16.0]], [["brick_apartments", -16.0, 16.0]]],
+ W: [[["brownstone", -16.0, 16.0]], [["liquor", -16.0, 16.0]], [["auto_shop", -16.0, 16.0]], [["warehouse", -16.0, 16.0]], [["gas", -16.0, 16.0]]],
 }
-## Between those blocks, where each street meets the outer road, left to right.
 const STREET_ENDS := {
-	N: ["brick_flats", "gas_station", "worn_flats", "parking_garage"],
-	E: ["warehouse", "hotel", "brick_towers", "hospital"],
-	S: ["red_flats", "parking_garage", "town_station", "high_rise"],
-	W: ["hospital", "worn_flats", "brick_flats", "fire_station"],
+ N: ["deli", "brownstone", "tower", "brick_apartments", "corner", "hospital"],
+ E: ["tower", "pizzeria", "hospital", "corner", "brownstone", "deli"],
+ S: ["warehouse", "auto_shop", "gas", "liquor", "corner", "brick_apartments"],
+ W: ["brownstone", "cafe", "auto_shop", "warehouse", "gas", "warehouse"],
 }
 const CORNERS := {
-	Vector2(-1, -1): ["hotel_tower", E],
-	Vector2(1, -1): ["brick_towers", W],
-	Vector2(1, 1): ["hotel_tower", W],
-	Vector2(-1, 1): ["offices", E],
+ Vector2(-1, -1): ["tower", E], Vector2(1, -1): ["tower", W],
+ Vector2(1, 1): ["brick_apartments", W], Vector2(-1, 1): ["warehouse", E],
 }
-
-## Behind the wall, along each side.
-const SKYLINE := ["brick_towers", "hotel_tower", "tall_flats", "empire_state", "high_rise", "hotel_tower", "panel_flats"]
-const SKYLINE_AT: Array[float] = [-90.0, -60.0, -30.0, 0.0, 30.0, 60.0, 90.0]
-const SKYLINE_FRONT: float = 131.0
+const SKYLINE := ["tower", "brick_apartments", "brownstone", "tower", "hospital"]
+const SKYLINE_AT: Array[float] = [-150.0, -120.0, -90.0, -60.0, -30.0, 0.0, 30.0, 60.0, 90.0, 120.0, 150.0]
+const SKYLINE_FRONT: float = ARENA_HALF + 5.0
 const SKYLINE_WIDTH: float = 29.0
 const SKYLINE_HEIGHT: float = 78.0
+const STREET_PROPS := ["stop", "speed", "signal", "cone", "barrier", "street_sign"]
+const BUILDING_HEIGHTS := {
+	"brownstone": 26.0, "brick_apartments": 20.0, "deli": 24.0,
+	"cafe": 10.0, "corner": 28.0, "gas": 6.0, "warehouse": 12.0,
+	"pizzeria": 10.0, "tower": 64.0, "hospital": 30.0,
+	"auto_shop": 7.0, "liquor": 10.0,
+}
 
 
-var colliders: Array[AABB] = [] ## Buildings and buses
+var colliders: Array[AABB] = [] ## Actual solid pieces, including elevated roofs
+var _building_envelopes: Array[AABB] = [] ## Placement only: preserves existing bollard layout
 var barriers: Array[AABB] = [] ## Rows of bollards: they stop cars, but not people or views
 var sidewalks: Array[Rect2] = [] ## Raised pavement of each block, in XZ
 var walks: Array[Rect2] = [] ## The part of each that people walk around
@@ -139,6 +100,7 @@ var _sizes: Dictionary = {} ## Model -> its size as it comes, front towards +Z
 ## Returns everything that stops a car.
 func build_city() -> Array[AABB]:
 	colliders.clear()
+	_building_envelopes.clear()
 	barriers.clear()
 	sidewalks.clear()
 	walks.clear()
@@ -152,6 +114,10 @@ func build_city() -> Array[AABB]:
 	_close_gaps()
 	_place_skyline()
 	_park_buses()
+	_place_street_props()
+	for post in lamp_posts:
+		_add_solid(AABB(Vector3(post.x - 0.19, 0.0, post.y - 0.19), Vector3(0.38, 8.2, 0.38)))
+	_batch_street_meshes()
 	return colliders + barriers
 
 func _build_ground_and_markings() -> void:
@@ -161,13 +127,36 @@ func _build_ground_and_markings() -> void:
 	ground.mesh = plane
 
 	var gmat := StandardMaterial3D.new()
-	gmat.albedo_color = Color(0.11, 0.13, 0.18)
+	gmat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	gmat.albedo_color = Color(0.68, 0.72, 0.79)
+	gmat.albedo_texture = load("res://assets/surfaces/clean_asphalt.jpg")
+	gmat.uv1_scale = Vector3.ONE * (ARENA_HALF * 2.0 + 110.0) / 6.0
 	gmat.roughness = 0.88
 	gmat.metallic = 0.08
 	ground.material_override = gmat
 	add_child(ground)
 
-	# Double yellow centerlines along the 4x4 avenues
+	# Hospital garden and grassy belt behind the perimeter skyline.
+	var grass := StandardMaterial3D.new()
+	grass.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	grass.albedo_texture = load("res://assets/surfaces/grass_ground.jpg")
+	grass.albedo_color = Color(0.65, 0.72, 0.65)
+	grass.roughness = 1.0
+	grass.uv1_triplanar = true
+	grass.uv1_world_triplanar = true
+	grass.uv1_scale = Vector3.ONE / 4.0
+	for bed: Rect2 in [Rect2(108.0, 2.0, 24.0, 10.0),
+			Rect2(-241, -241, 482, 54), Rect2(-241, 187, 482, 54),
+			Rect2(-241, -187, 54, 374), Rect2(187, -187, 54, 374)]:
+		var lawn := MeshInstance3D.new()
+		var lawn_mesh := PlaneMesh.new()
+		lawn_mesh.size = bed.size
+		lawn.mesh = lawn_mesh
+		lawn.position = Vector3(bed.get_center().x, CURB_HEIGHT + 0.015 if bed.position.x == 108.0 else 0.015, bed.get_center().y)
+		lawn.material_override = grass
+		add_child(lawn)
+
+	# Double yellow centerlines along the six avenues in each direction.
 	var yellow_mat := StandardMaterial3D.new()
 	yellow_mat.albedo_color = Color(0.98, 0.75, 0.15)
 	yellow_mat.emission_enabled = true
@@ -178,23 +167,23 @@ func _build_ground_and_markings() -> void:
 	white_mat.albedo_color = Color(0.88, 0.91, 0.94)
 	white_mat.roughness = 0.8
 
+	# Leave the junction boxes clear of centerlines.
+	var endpoints: Array[float] = [-ARENA_HALF]
+	endpoints.append_array(ROAD_CENTERS)
+	endpoints.append(ARENA_HALF)
 	for pos in ROAD_CENTERS:
-		for off in [-0.28, 0.28]:
-			var ns := MeshInstance3D.new()
-			var nsm := BoxMesh.new()
-			nsm.size = Vector3(0.18, 0.02, ARENA_HALF * 2.0)
-			ns.mesh = nsm
-			ns.position = Vector3(pos + off, 0.01, 0.0)
-			ns.material_override = yellow_mat
-			add_child(ns)
-
-			var ew := MeshInstance3D.new()
-			var ewm := BoxMesh.new()
-			ewm.size = Vector3(ARENA_HALF * 2.0, 0.02, 0.18)
-			ew.mesh = ewm
-			ew.position = Vector3(0.0, 0.012, pos + off)
-			ew.material_override = yellow_mat
-			add_child(ew)
+		for segment in endpoints.size() - 1:
+			var start: float = endpoints[segment] + 14.5
+			var finish: float = endpoints[segment + 1] - 14.5
+			for off in [-0.28, 0.28]:
+				for horizontal in [false, true]:
+					var line := MeshInstance3D.new()
+					var mesh := BoxMesh.new()
+					mesh.size = Vector3(finish - start, 0.02, 0.18) if horizontal else Vector3(0.18, 0.02, finish - start)
+					line.mesh = mesh
+					line.position = Vector3((start + finish) * 0.5, 0.012, pos + off) if horizontal else Vector3(pos + off, 0.012, (start + finish) * 0.5)
+					line.material_override = yellow_mat
+					add_child(line)
 
 	# Crosswalk stripes at intersections
 	for rx in ROAD_CENTERS:
@@ -208,10 +197,21 @@ func _build_ground_and_markings() -> void:
 					stripe.position = Vector3(rx + i * 2.1, 0.014, rz + sdir * 12.8)
 					stripe.material_override = white_mat
 					add_child(stripe)
+					var across := MeshInstance3D.new()
+					across.mesh = sm
+					across.rotation.y = PI * 0.5
+					across.position = Vector3(rx + sdir * 12.8, 0.014, rz + i * 2.1)
+					across.material_override = white_mat
+					add_child(across)
 
 func _build_sidewalks_and_lamps() -> void:
 	var curb_mat := StandardMaterial3D.new()
-	curb_mat.albedo_color = Color(0.20, 0.25, 0.33)
+	curb_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	curb_mat.albedo_color = Color(0.62, 0.66, 0.73)
+	curb_mat.albedo_texture = load("res://assets/surfaces/brick_pavement_03.jpg")
+	curb_mat.uv1_triplanar = true
+	curb_mat.uv1_world_triplanar = true
+	curb_mat.uv1_scale = Vector3.ONE / 3.0
 	curb_mat.roughness = 0.9
 
 	var pole_mat := StandardMaterial3D.new()
@@ -232,6 +232,10 @@ func _build_sidewalks_and_lamps() -> void:
 		curb.mesh = cm
 		curb.position = Vector3(pad.get_center().x, CURB_HEIGHT * 0.5, pad.get_center().y)
 		curb.material_override = curb_mat
+		if pad.get_center().x <= -60.0 and pad.get_center().y >= 60.0:
+			var industrial := curb_mat.duplicate() as StandardMaterial3D
+			industrial.albedo_texture = load("res://assets/surfaces/asphalt_06.jpg")
+			curb.material_override = industrial
 		add_child(curb)
 		sidewalks.append(pad)
 
@@ -242,6 +246,8 @@ func _build_sidewalks_and_lamps() -> void:
 			pm.top_radius = 0.14
 			pm.bottom_radius = 0.19
 			pm.height = 8.2
+			pm.radial_segments = 8
+			pm.rings = 1
 			pole.mesh = pm
 			pole.position = Vector3(at.x, 4.1, at.y)
 			pole.material_override = pole_mat
@@ -251,6 +257,8 @@ func _build_sidewalks_and_lamps() -> void:
 			var bulb := MeshInstance3D.new()
 			var bm := SphereMesh.new()
 			bm.radius = 0.36
+			bm.radial_segments = 8
+			bm.rings = 4
 			bm.height = 0.72
 			bulb.mesh = bm
 			bulb.position = Vector3(at.x, 8.3, at.y)
@@ -272,7 +280,7 @@ func _build_sidewalks_and_lamps() -> void:
 			var pad := Rect2(middle - Vector2.ONE * PAD * 0.5, Vector2.ONE * PAD)
 			var lamps: Array = [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2(1, 1)].map(
 					func(corner: Vector2) -> Vector2: return middle + corner * (PAD * 0.5 - 1.0))
-			add_block.call(pad, lamps, 4 if middle == Vector2.ZERO else 1)
+			add_block.call(pad, lamps, 4 if middle == Vector2.ZERO else (1 if absf(bx) <= 60.0 and absf(bz) <= 60.0 else 0))
 			walks.append(pad)
 
 	var front: float = ARENA_HALF - EDGE_PAD
@@ -345,10 +353,12 @@ func _load_templates() -> void:
 	for ends: Array in STREET_ENDS.values():
 		keys.append_array(ends)
 	keys.append_array(SKYLINE)
+	keys.append_array(STREET_PROPS)
 	for key: String in keys:
 		if _templates.has(key):
 			continue
-		var res := load(MODELS % key) as PackedScene
+		var path: String = BUS_MODEL if key == "city_bus" else MODELS % key
+		var res := load(path) as PackedScene
 		if res == null:
 			push_warning("CityBuilder: Could not load %s" % key)
 			continue
@@ -402,7 +412,7 @@ func _close_gaps() -> void:
 	post.radial_segments = 10
 	post.rings = 1
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.78, 0.62, 0.2)
+	mat.albedo_color = Color(0.22, 0.25, 0.29)
 	mat.roughness = 0.6
 	post.material = mat
 	var row := MultiMesh.new()
@@ -440,7 +450,7 @@ func _close_side(spots: Array[Vector3], from: Vector2, along: Vector2, length: f
 ## Whether a building stands at this point of a side, or just behind it.
 func _built_near(at: Vector2, along: Vector2) -> bool:
 	var set_back: Vector2 = Vector2(absf(along.y), absf(along.x)) * SET_BACK
-	for box in colliders:
+	for box in _building_envelopes:
 		if Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow_individual(set_back.x, set_back.y, set_back.x, set_back.y).has_point(at):
 			return true
 	return false
@@ -461,6 +471,7 @@ func _place_in_plot(key: String, plot: Rect2, facing: float, add_collider: bool,
 	if not _sizes.has(key):
 		return
 	var size: Vector3 = _sizes[key]
+	tallest = minf(tallest, BUILDING_HEIGHTS.get(key, INF))
 	var front := Vector2(roundf(sin(facing)), roundf(cos(facing)))
 	var sideways: bool = front.x != 0.0
 	var room: Vector2 = Vector2(plot.size.y, plot.size.x) if sideways else plot.size
@@ -494,24 +505,38 @@ func _place_model(key: String, xz: Vector2, target_height: float, rot_y: float, 
 
 	var scaled_box: AABB = _compute_world_aabb(inst)
 	var center: Vector3 = scaled_box.position + scaled_box.size * 0.5
-	inst.position = Vector3(xz.x - center.x, -scaled_box.position.y, xz.y - center.z)
+	inst.position = Vector3(xz.x - center.x, -scaled_box.position.y + (0.0 if key == "city_bus" else CURB_HEIGHT), xz.y - center.z)
+	inst.name = key + "_" + str(get_child_count())
+	for mesh: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false):
+		mesh.visibility_range_end = 260.0 if add_collider else 460.0
+		mesh.visibility_range_end_margin = 20.0
 
 	if add_collider:
 		var wb: AABB = _compute_world_aabb(inst)
 		var col_pos := Vector3(wb.position.x + shrink, 0.0, wb.position.z + shrink)
 		var col_size := Vector3(maxf(0.5, wb.size.x - shrink * 2.0), maxf(1.0, wb.size.y), maxf(0.5, wb.size.z - shrink * 2.0))
 		var col_aabb := AABB(col_pos, col_size)
-		colliders.append(col_aabb)
+		if key in STREET_PROPS:
+			col_aabb = wb # No half-metre/minimum-height inflation on small props.
+		_building_envelopes.append(col_aabb)
+		var pieces := CityCollisionProfiles.boxes(key, raw_box, inst.transform)
+		if pieces.is_empty():
+			pieces.append(col_aabb)
+		for piece in pieces:
+			_add_solid(piece)
+		inst.set_meta("collision_boxes", pieces)
+		inst.set_meta("source_bounds", raw_box)
 
-		# Also attach a real StaticBody3D + BoxShape3D for Godot physics/raycasts
-		var body := StaticBody3D.new()
-		body.position = col_pos + col_size * 0.5
-		var shape := CollisionShape3D.new()
-		var box_shape := BoxShape3D.new()
-		box_shape.size = col_size
-		shape.shape = box_shape
-		body.add_child(shape)
-		add_child(body)
+func _add_solid(box: AABB) -> void:
+	colliders.append(box)
+	var body := StaticBody3D.new()
+	body.position = box.get_center()
+	var shape := CollisionShape3D.new()
+	var box_shape := BoxShape3D.new()
+	box_shape.size = box.size
+	shape.shape = box_shape
+	body.add_child(shape)
+	add_child(body)
 
 func _compute_world_aabb(root: Node3D) -> AABB:
 	var has_box: bool = false
@@ -533,3 +558,62 @@ func _compute_world_aabb(root: Node3D) -> AABB:
 		for child in cur.get_children():
 			stack.append(child)
 	return combined if has_box else AABB(Vector3(-1, 0, -1), Vector3(2, 2, 2))
+
+
+func _place_street_props() -> void:
+	# Signs sit on pavement, clear of driving lanes and the pedestrian crossing links.
+	for i in ROAD_CENTERS.size():
+		for j in ROAD_CENTERS.size():
+			var x: float = ROAD_CENTERS[i]
+			var z: float = ROAD_CENTERS[j]
+			if i < ROAD_CENTERS.size() - 1 and j < ROAD_CENTERS.size() - 1:
+				_place_model("stop", Vector2(x + 14.2, z + 14.2), 2.6, N, true, 0.0)
+				_place_model("signal", Vector2(x + 14.2, z + 45.8), 5.0, S, true, 0.0)
+				if (i + j) % 2 == 0:
+					_place_model("street_sign", Vector2(x + 45.8, z + 14.2), 3.2, W, true, 0.0)
+	for z in BLOCKS:
+		_place_model("speed", Vector2(-163.8, z), 2.8, S, true, 0.0)
+		_place_model("speed", Vector2(163.8, z), 2.8, N, true, 0.0)
+	# Roadworks occupy the industrial sidewalk rather than blocking an AI traffic lane.
+	for n in 5:
+		_place_model("cone", Vector2(-135.8, 110.0 + n * 3.8), 0.75, S, true, 0.0)
+	_place_model("barrier", Vector2(-134.5, 120.0), 1.0, E, true, 0.0)
+
+
+func _batch_street_meshes() -> void:
+	# Share repeated markings and lamp geometry within 120m cells for useful culling.
+	var groups: Dictionary = {}
+	for node in get_children():
+		if not node is MeshInstance3D:
+			continue
+		var instance := node as MeshInstance3D
+		var mesh: Mesh = instance.mesh
+		var shape: String
+		if mesh is BoxMesh:
+			shape = "box" + str(mesh.size)
+		elif mesh is CylinderMesh:
+			shape = "cylinder" + str([mesh.height, mesh.top_radius, mesh.bottom_radius])
+		elif mesh is SphereMesh:
+			shape = "sphere" + str([mesh.radius, mesh.height])
+		else:
+			continue
+		var cell := Vector2i(floori(instance.position.x / 120.0), floori(instance.position.z / 120.0))
+		var key: String = shape + str(instance.material_override.get_instance_id()) + str(cell)
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append(instance)
+	for instances: Array in groups.values():
+		if instances.size() < 2:
+			continue
+		var batch := MultiMeshInstance3D.new()
+		var multi := MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.mesh = instances[0].mesh
+		multi.instance_count = instances.size()
+		for i in instances.size():
+			multi.set_instance_transform(i, instances[i].transform)
+		batch.multimesh = multi
+		batch.material_override = instances[0].material_override
+		add_child(batch)
+		for instance: MeshInstance3D in instances:
+			instance.free()

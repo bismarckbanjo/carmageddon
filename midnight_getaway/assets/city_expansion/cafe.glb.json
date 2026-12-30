@@ -1,0 +1,17 @@
+{
+  "source": "/Users/michaellast/models/city-building/Meshy_AI_vintage_cafe_remesh_30k_20261106_texture_remesh_tri.glb",
+  "source_sha256": "433dc343b8108809448decf7bafdb346a42e0ec46ae994bd2c42a1b510592fe6",
+  "output_sha256": "552e278dfddcd4c5cd2c870f2af348be21417895a4b968639249b73694b6b8ea",
+  "source_triangles": 28488,
+  "triangles": 15995,
+  "texture_limit": 2048,
+  "bytes": 1972820,
+  "boundary_edges": 83,
+  "nonmanifold_edges": 77,
+  "reskin": false,
+  "dimensions": [
+    1.8978259563446045,
+    1.1583633422851562,
+    1.5150401592254639
+  ]
+}

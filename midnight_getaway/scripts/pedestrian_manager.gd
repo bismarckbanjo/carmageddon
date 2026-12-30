@@ -24,11 +24,11 @@ const PED_PATHS := [
 	"res://assets/pedestrians/ped_walker.glb",
 ]
 
-const TARGET_PED_COUNT: int = 44
+const TARGET_PED_COUNT: int = 94 ## Preserve density across 45 sidewalk loops (previously 44 on 21).
 const MAX_DEBRIS_PARTS: int = 84
 const MAX_DECALS: int = 30
 const COMBO_WINDOW: float = 3.2
-const ARENA_HALF: float = 126.0
+const ARENA_HALF: float = CityBuilder.ARENA_HALF
 const HIT_RADIUS: float = 2.15
 const PERSONAL_SPACE: float = 1.3
 const HARMLESS_SPEED: float = 1.0 ## A parked car doesn't hurt anyone who walks into it.

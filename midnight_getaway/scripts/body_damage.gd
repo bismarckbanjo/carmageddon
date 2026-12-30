@@ -293,7 +293,7 @@ func _step_loose(delta: float) -> void:
 		velocity.y -= 14.0 * delta
 		var next: Vector3 = node.global_position + velocity * delta
 		for wall in _car.colliders:
-			if wall.has_point(Vector3(next.x, wall.position.y + 0.1, next.z)):
+			if wall.has_point(next):
 				velocity.x *= -0.4
 				velocity.z *= -0.4
 				next = node.global_position

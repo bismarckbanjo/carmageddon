@@ -24,6 +24,8 @@ func _init(city: CityBuilder) -> void:
 	_walks = city.walks
 	_curb_height = city.CURB_HEIGHT
 	for box in city.colliders:
+		if box.position.y >= 1.8 + city.CURB_HEIGHT:
+			continue
 		_obstacles.append(Rect2(box.position.x, box.position.z, box.size.x, box.size.z))
 	for post in city.lamp_posts:
 		_obstacles.append(Rect2(post - Vector2.ONE * POST_RADIUS, Vector2.ONE * POST_RADIUS * 2.0))

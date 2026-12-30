@@ -1,0 +1,17 @@
+{
+  "source": "/Users/michaellast/models/city-building/Meshy_AI_auto_shop_building_20260911_image-to-3d-texture.glb",
+  "source_sha256": "4a3ef1d5bba9d54c1cb6e1531872a2ff8b580726050e570cfe5dce98d42611bb",
+  "output_sha256": "a1abc894dead079b673468e25df7d69cbee2fe35502ce99e32b95015ad48786e",
+  "source_triangles": 1896646,
+  "triangles": 15999,
+  "texture_limit": 2048,
+  "bytes": 2199844,
+  "boundary_edges": 6,
+  "nonmanifold_edges": 14,
+  "reskin": false,
+  "dimensions": [
+    1.852454662322998,
+    1.4488012790679932,
+    0.6251745820045471
+  ]
+}

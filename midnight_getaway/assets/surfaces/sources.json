@@ -1,0 +1,58 @@
+[
+  {
+    "source": "/Users/michaellast/Downloads/textures/clean_asphalt_4k.blend.zip",
+    "member": "textures/clean_asphalt_diff_4k.jpg",
+    "input_size": [
+      4096,
+      4096
+    ],
+    "output_size": [
+      1024,
+      1024
+    ],
+    "bytes": 223119,
+    "sha256": "c192a1454921c3de63a16ce4c9d62443d4768ab9b7e12a959ac7d157c0f08439"
+  },
+  {
+    "source": "/Users/michaellast/Downloads/textures/brick_pavement_03_4k.blend.zip",
+    "member": "textures/brick_pavement_03_diff_4k.jpg",
+    "input_size": [
+      4096,
+      4096
+    ],
+    "output_size": [
+      1024,
+      1024
+    ],
+    "bytes": 258933,
+    "sha256": "3624d2e6dc78144c05cd9c8719a143e56db71feb9be240a70bd1747729f33af6"
+  },
+  {
+    "source": "/Users/michaellast/Downloads/textures/asphalt_06_4k.blend.zip",
+    "member": "textures/asphalt_06_diff_4k.jpg",
+    "input_size": [
+      4096,
+      4096
+    ],
+    "output_size": [
+      1024,
+      1024
+    ],
+    "bytes": 245186,
+    "sha256": "4e2355bc7454f89ebd3d2449e77e4876b81071cc50f9ee3da8a8484365d39289"
+  },
+  {
+    "source": "/Users/michaellast/Downloads/textures/grass_ground_4k.blend.zip",
+    "member": "textures/grass_ground_diff_4k.jpg",
+    "input_size": [
+      4096,
+      4096
+    ],
+    "output_size": [
+      1024,
+      1024
+    ],
+    "bytes": 285942,
+    "sha256": "7e20a2c47c16fd711cc7c27c9f9dc077c056967a6883c86107f4ac0cecf365a2"
+  }
+]

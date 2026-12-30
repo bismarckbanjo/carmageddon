@@ -1,0 +1,17 @@
+{
+  "source": "/Users/michaellast/models/city-building/Meshy_AI_industrial_poi_warehouse_3d_20261212_image-to-3d-texture.glb",
+  "source_sha256": "4c54129b7275af9456cd72f3840340cededd452af6a3c1f0fb8e9f19d9bca447",
+  "output_sha256": "41ce1fa0f69784109f2bf7c2b946f78f1d89c4d6dad16d961d3295563329c342",
+  "source_triangles": 3204870,
+  "triangles": 16000,
+  "texture_limit": 2048,
+  "bytes": 2223552,
+  "boundary_edges": 0,
+  "nonmanifold_edges": 0,
+  "reskin": false,
+  "dimensions": [
+    1.9013475179672241,
+    1.3494938611984253,
+    0.8635126352310181
+  ]
+}

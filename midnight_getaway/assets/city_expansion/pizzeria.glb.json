@@ -1,0 +1,17 @@
+{
+  "source": "/Users/michaellast/models/city-building/Meshy_AI_mafia_pizzeria_building_3d_20261121_image-to-3d-texture.glb",
+  "source_sha256": "e4451211c73500302724af65d365d2ed0d4846029a9c9295a957a4d523a2d264",
+  "output_sha256": "ecf6c91913773b209fd9a9d5a13c3a88ba49e31a597416f3d728a8d135b22b6f",
+  "source_triangles": 1578548,
+  "triangles": 16000,
+  "texture_limit": 2048,
+  "bytes": 1632380,
+  "boundary_edges": 0,
+  "nonmanifold_edges": 0,
+  "reskin": false,
+  "dimensions": [
+    1.3196738958358765,
+    1.8947854042053223,
+    1.6929599046707153
+  ]
+}

@@ -155,7 +155,10 @@ func _find_way(goal: Vector3, delta: float) -> void:
 
 func _way_clear(to: Vector3) -> bool:
 	for box in colliders:
-		if box.intersects_segment(global_position + Vector3.UP * 0.5, Vector3(to.x, 0.5, to.z)) != null:
+		if box.position.y >= wall_height + CityBuilder.CURB_HEIGHT:
+			continue
+		var padded := AABB(Vector3(box.position.x - wall_half.x, 0.0, box.position.z - wall_half.x), Vector3(box.size.x + wall_half.x * 2.0, 1.0, box.size.z + wall_half.x * 2.0))
+		if padded.intersects_segment(global_position + Vector3.UP * 0.5, Vector3(to.x, 0.5, to.z)) != null:
 			return false
 	return true
 
@@ -271,6 +274,8 @@ func _point_hits_obstacle(px: float, pz: float, pad: float) -> bool:
 		if absf(car.x - px) < pad + 0.6 and absf(car.y - pz) < pad + 0.6:
 			return true
 	for box in colliders:
+		if box.position.y >= wall_height + CityBuilder.CURB_HEIGHT:
+			continue
 		if px > box.position.x - pad and px < box.position.x + box.size.x + pad:
 			if pz > box.position.z - pad and pz < box.position.z + box.size.z + pad:
 				return true

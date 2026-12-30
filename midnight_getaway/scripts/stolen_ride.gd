@@ -100,7 +100,7 @@ func wear(new_kind: String, new_paint: Color, made: Dictionary, dents: Array = [
 	_dents.restore(dents)
 	_health = _damage.health
 	_wait = 0.0
-	_car.fit(_half)
+	_car.fit(_half, made["size"].y)
 	_drive_as(new_kind)
 
 

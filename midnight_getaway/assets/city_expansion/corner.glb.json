@@ -1,0 +1,17 @@
+{
+  "source": "/Users/michaellast/models/city-building/Meshy_AI_urban_corner_building_30k_20261031_texture_remesh_tri.glb",
+  "source_sha256": "3ce8f4191cbc282264dde523d4c0a1973e5defd9f6b68df430fc4b739b7288c7",
+  "output_sha256": "959bf3c779fc5d3d03d0155ea5c861334429ad046c663c1b5dead4b628628671",
+  "source_triangles": 26918,
+  "triangles": 15968,
+  "texture_limit": 2048,
+  "bytes": 2093448,
+  "boundary_edges": 340,
+  "nonmanifold_edges": 396,
+  "reskin": false,
+  "dimensions": [
+    1.4317269325256348,
+    1.1981275081634521,
+    1.9022165536880493
+  ]
+}

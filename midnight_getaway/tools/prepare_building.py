@@ -11,6 +11,8 @@ windows out of place, so the small model gets a new texture, painted from the fu
 which happens to models made of many thin overlapping pieces.
 Always look at the result.
 """
+import json
+import hashlib
 import math
 import os
 import sys
@@ -84,6 +86,26 @@ def clean(body):
                 gone.extend(part)
         bmesh.ops.delete(mesh, geom=gone, context="VERTS")
         print("removed figures:", len(gone), "vertices")
+    # Weld split UV seams before simplification; only seal tiny accidental holes.
+    bmesh.ops.dissolve_degenerate(mesh, edges=list(mesh.edges), dist=size * 1e-7)
+    boundary = {e for e in mesh.edges if e.is_boundary}
+    repaired = 0
+    while boundary:
+        edge = boundary.pop()
+        group, queue = [edge], [edge]
+        while queue:
+            for vertex in queue.pop().verts:
+                for other in vertex.link_edges:
+                    if other in boundary:
+                        boundary.remove(other)
+                        group.append(other)
+                        queue.append(other)
+        verts = {v for e in group for v in e.verts}
+        span = max(max(v.co[i] for v in verts) - min(v.co[i] for v in verts) for i in range(3))
+        if span < size * 0.012 and all(sum(e in group for e in v.link_edges) == 2 for v in verts):
+            repaired += len(bmesh.ops.holes_fill(mesh, edges=group, sides=0)['faces'])
+    bmesh.ops.recalc_face_normals(mesh, faces=list(mesh.faces))
+    print("small holes sealed:", repaired)
     mesh.to_mesh(body.data)
     mesh.free()
     if body.data.has_custom_normals:
@@ -113,7 +135,10 @@ def repaint(body, original):
         tree = slot.material.node_tree
         shader = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED")
         glow = tree.nodes.new("ShaderNodeEmission")
-        tree.links.new(shader.inputs["Base Color"].links[0].from_socket, glow.inputs["Color"])
+        if shader.inputs["Base Color"].links:
+            tree.links.new(shader.inputs["Base Color"].links[0].from_socket, glow.inputs["Color"])
+        else:
+            glow.inputs["Color"].default_value = shader.inputs["Base Color"].default_value
         output = next(n for n in tree.nodes if n.type == "OUTPUT_MATERIAL")
         tree.links.new(glow.outputs[0], output.inputs["Surface"])
 
@@ -165,6 +190,7 @@ def simplify_material(material):
 
 
 body = load()
+input_triangles = count(body)
 original = None
 if reskin or count(body) > triangles * 2:
     original = body.copy()
@@ -185,7 +211,24 @@ if original:
     repaint(body, original)
 for slot in body.material_slots:
     simplify_material(slot.material)
+# Decimation can leave zero-area polygons; validate the final mesh before export.
+body.data.validate(verbose=True)
+body.data.update()
 bpy.ops.export_scene.gltf(filepath=target, export_format="GLB", export_image_format="JPEG",
         export_image_quality=85, export_animations=False)
 print("DONE %s: %d triangles, %s, %.0f KB" % (os.path.basename(target), count(body),
         " x ".join("%.2f" % d for d in body.dimensions), os.path.getsize(target) / 1024))
+
+# Sidecar records exact source and output, not an artistic approval.
+mesh = bmesh.new()
+mesh.from_mesh(body.data)
+bmesh.ops.remove_doubles(mesh, verts=list(mesh.verts), dist=max(body.dimensions) * 1e-6)
+report = dict(source=source, source_sha256=hashlib.sha256(open(source, "rb").read()).hexdigest(),
+    output_sha256=hashlib.sha256(open(target, "rb").read()).hexdigest(),
+    source_triangles=input_triangles, triangles=count(body), texture_limit=texture,
+    bytes=os.path.getsize(target), boundary_edges=sum(e.is_boundary for e in mesh.edges),
+    nonmanifold_edges=sum(not e.is_manifold and not e.is_boundary for e in mesh.edges),
+    reskin=reskin, dimensions=list(body.dimensions))
+mesh.free()
+with open(target + ".json", "w") as f:
+    json.dump(report, f, indent=2)

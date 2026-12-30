@@ -12,7 +12,7 @@ class_name CarController
 @export var engine_accel: float = 30.0
 @export var brake_decel: float = 42.0
 @export var collision_radius: float = 1.55
-@export var arena_half: float = 126.0
+@export var arena_half: float = CityBuilder.ARENA_HALF
 @export var is_player: bool = true
 @export var full_lights: bool = true ## Off for extra patrol cars: the renderer caps lights per scene.
 
@@ -62,6 +62,8 @@ var _wander_time: float = 0.0
 var last_hit_strength: float = 0.0
 var last_hit_from: Vector3 = Vector3.ZERO ## From the car towards what it hit hardest this tick.
 
+var wall_half := Vector2(1.0, 2.55) ## Physical width/length; car-to-car response stays separate.
+var wall_height: float = 1.6
 var colliders: Array[AABB] = []
 var chassis_node: Node3D
 var steer_fl: Node3D
@@ -238,6 +240,7 @@ func step_drive(delta: float, accel_input: float, steer_input: float, handbrake:
 	var turn_dir: float = 1.0 if fwd_spd >= -0.4 else -1.0
 	var speed_factor: float = minf(1.0, absf(fwd_spd) / 9.0)
 	var turn_rate: float = steer_input * (drift_turn if is_drifting else turn) * speed_factor * turn_dir
+	var previous_yaw: float = yaw
 	yaw += turn_rate * delta
 	if is_drifting and fwd_spd > 0.0:
 		# The nose turns first and the car follows.
@@ -252,8 +255,15 @@ func step_drive(delta: float, accel_input: float, steer_input: float, handbrake:
 	var n_fwd := Vector3(sin(course), 0.0, cos(course))
 	var n_right := Vector3(cos(course), 0.0, -sin(course))
 	velocity = n_fwd * fwd_spd + n_right * lat_spd
-	global_position += velocity * delta
-	global_position.y = 0.0
+	var final_yaw: float = yaw
+	# Bound movement of the furthest corner, including bus rotation, to 20 cm.
+	var steps: int = maxi(1, ceili((velocity.length() * delta + absf(yaw - previous_yaw) * wall_half.length()) / 0.2))
+	var nearby := CityCollision.nearby(global_position, wall_half.length() + velocity.length() * delta + .5, colliders)
+	for step in steps:
+		yaw = lerpf(previous_yaw, final_yaw, float(step + 1) / steps)
+		global_position += velocity * (delta / steps)
+		global_position.y = 0.0
+		_resolve_collisions(nearby)
 	forward_speed = fwd_spd
 
 	skid = 0.0
@@ -262,8 +272,6 @@ func step_drive(delta: float, accel_input: float, steer_input: float, handbrake:
 	elif accel_input < -0.5 and fwd_spd > BRAKE_SKID_SPEED:
 		skid = BRAKE_SKID
 	skid = maxf(skid, minf(1.0, absf(slide) / 0.6))
-
-	_resolve_collisions()
 
 	# Suspension pitch & roll on Chassis pivot
 	var target_pitch: float = -accel_input * 0.055 if (absf(fwd_spd) > 2.0 or accel_input > 0.0) else 0.0
@@ -298,7 +306,9 @@ func near_point(pos: Vector3) -> Vector3:
 	return global_position + nose() * clampf((pos - global_position).dot(nose()), -reach, reach)
 
 ## Takes on the outline of something `half` wide and long.
-func fit(half: Vector2) -> void:
+func fit(half: Vector2, height: float = 1.6) -> void:
+	wall_half = half
+	wall_height = height
 	var extra: float = half.y - CAR_LENGTH
 	var is_long: bool = extra > 1.0 # The cars are close enough to one another in size to share an outline.
 	_move_lights(-extra_length)
@@ -329,67 +339,41 @@ func note_hit(strength: float, from: Vector3) -> void:
 		last_hit_strength = strength
 		last_hit_from = from
 
-func _resolve_collisions() -> void:
-	for along in wall_circles:
-		var reach: Vector3 = nose() * along
-		global_position += reach
-		_push_out_of_walls()
-		global_position -= reach
+func _resolve_collisions(candidates: Variant = null) -> void:
+	var obstacles: Array[AABB] = CityCollision.nearby(global_position, wall_half.length() + .5, colliders) if candidates == null else candidates
+	# Revisit adjoining solids after each correction so a pier cannot push us
+	# into its neighbour. Open-space driving keeps the existing forces/steering.
+	for iteration in 3:
+		var moved: bool = false
+		for box in obstacles:
+			var push := CityCollision.push_out(global_position, yaw, wall_half, wall_height, box)
+			if push == Vector3.ZERO:
+				continue
+			global_position += push
+			_wall_response(push.normalized())
+			moved = true
+		var side := Vector2(cos(yaw), -sin(yaw)).abs()
+		var front := Vector2(sin(yaw), cos(yaw)).abs()
+		var extent := side * wall_half.x + front * wall_half.y
+		var limit := Vector2.ONE * arena_half - extent
+		var correction := Vector3(clampf(global_position.x, -limit.x, limit.x) - global_position.x, 0.0,
+			clampf(global_position.z, -limit.y, limit.y) - global_position.z)
+		if correction != Vector3.ZERO:
+			global_position += correction
+			for axis in [Vector3.AXIS_X, Vector3.AXIS_Z]:
+				if correction[axis] != 0.0 and velocity[axis] * correction[axis] < 0.0:
+					var hit_from := Vector3.ZERO
+					hit_from[axis] = -signf(correction[axis])
+					note_hit(absf(velocity[axis]), hit_from)
+					velocity[axis] *= -0.35
+		if not moved:
+			break
 
-func _push_out_of_walls() -> void:
-	var lim: float = arena_half - collision_radius
-	if global_position.x > lim:
-		global_position.x = lim
-		note_hit(absf(velocity.x), Vector3(1.0, 0.0, 0.0))
-		velocity.x = -velocity.x * 0.35
-	elif global_position.x < -lim:
-		global_position.x = -lim
-		note_hit(absf(velocity.x), Vector3(-1.0, 0.0, 0.0))
-		velocity.x = -velocity.x * 0.35
-
-	if global_position.z > lim:
-		global_position.z = lim
-		note_hit(absf(velocity.z), Vector3(0.0, 0.0, 1.0))
-		velocity.z = -velocity.z * 0.35
-	elif global_position.z < -lim:
-		global_position.z = -lim
-		note_hit(absf(velocity.z), Vector3(0.0, 0.0, -1.0))
-		velocity.z = -velocity.z * 0.35
-
-	for box in colliders:
-		var min_x: float = box.position.x
-		var max_x: float = box.position.x + box.size.x
-		var min_z: float = box.position.z
-		var max_z: float = box.position.z + box.size.z
-
-		if global_position.x > min_x and global_position.x < max_x and global_position.z > min_z and global_position.z < max_z:
-			# Centre is inside: leave through the nearest side.
-			var out_x: float = min_x if global_position.x - min_x < max_x - global_position.x else max_x
-			var out_z: float = min_z if global_position.z - min_z < max_z - global_position.z else max_z
-			if absf(out_x - global_position.x) < absf(out_z - global_position.z):
-				global_position.x = out_x + signf(out_x - global_position.x) * 0.01
-			else:
-				global_position.z = out_z + signf(out_z - global_position.z) * 0.01
-
-		var cx: float = clampf(global_position.x, min_x, max_x)
-		var cz: float = clampf(global_position.z, min_z, max_z)
-		var dx: float = global_position.x - cx
-		var dz: float = global_position.z - cz
-		var dist_sq: float = dx * dx + dz * dz
-
-		if dist_sq < collision_radius * collision_radius:
-			var dist: float = sqrt(dist_sq) if dist_sq > 0.00001 else 0.001
-			var nx: float = dx / dist
-			var nz: float = dz / dist
-			var push: float = collision_radius - dist
-			global_position.x += nx * push
-			global_position.z += nz * push
-
-			var vn: float = velocity.x * nx + velocity.z * nz
-			if vn < 0.0:
-				velocity.x = (velocity.x - 1.38 * vn * nx) * 0.86
-				velocity.z = (velocity.z - 1.38 * vn * nz) * 0.86
-				note_hit(absf(vn), Vector3(-nx, 0.0, -nz))
+func _wall_response(normal: Vector3) -> void:
+	var vn: float = velocity.dot(normal)
+	if vn < 0.0:
+		velocity = (velocity - 1.38 * vn * normal) * 0.86
+		note_hit(absf(vn), -normal)
 
 func _apply_rig_visuals(braking: bool) -> void:
 	if chassis_node != null:

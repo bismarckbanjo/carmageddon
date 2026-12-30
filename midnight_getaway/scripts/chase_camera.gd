@@ -141,6 +141,8 @@ func _place(anchor: Vector3, wanted: Vector3, delta: float) -> void:
 	var pos: Vector3 = anchor.lerp(wanted, _arm)
 	# Rise a little when close, to see over the car.
 	pos.y += (1.0 - _arm) * 2.2
+	# The close-camera lift must also stay below a canopy/lintel.
+	pos = anchor.lerp(pos, _clear_fraction(anchor, pos))
 	global_position = pos
 
 
@@ -152,7 +154,7 @@ func _clear_fraction(from: Vector3, to: Vector3) -> float:
 	for box in _obstacles:
 		var hit: Variant = box.intersects_segment(from, to)
 		if hit != null:
-			clear = minf(clear, from.distance_to(hit) / length)
+			clear = minf(clear, maxf(0.0, from.distance_to(hit) - 0.01) / length)
 	# Perimeter walls
 	var limit: float = CityBuilder.ARENA_HALF - CLEARANCE
 	for axis: int in [Vector3.AXIS_X, Vector3.AXIS_Z]:

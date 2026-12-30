@@ -236,7 +236,7 @@ func evade_left() -> float:
 func pick_getaway() -> Vector3:
 	var best: Array[Vector3] = []
 	for spot in _spots:
-		if maxf(absf(spot.x), absf(spot.z)) < 80.0 or _flat_dist(spot, _player.global_position) < 100.0:
+		if maxf(absf(spot.x), absf(spot.z)) < CityBuilder.ROAD_CENTERS.back() or _flat_dist(spot, _player.global_position) < 100.0:
 			continue
 		var blocked: bool = false
 		for wall in _walls:
@@ -569,8 +569,8 @@ func _map_roads() -> void:
 		for z: float in CityBuilder.ROAD_CENTERS:
 			_spots.append(Vector3(x, 0.0, z))
 	# Mid-block on the inner avenues, where buildings stand on both sides.
-	for road: float in [CityBuilder.ROAD_CENTERS[1], CityBuilder.ROAD_CENTERS[2]]:
-		for along: float in [-60.0, 60.0]:
+	for road: float in CityBuilder.ROAD_CENTERS.slice(1, -1):
+		for along: float in CityBuilder.BLOCKS:
 			_sites.append({"pos": Vector3(road, 0.0, along), "along_x": false})
 			_sites.append({"pos": Vector3(along, 0.0, road), "along_x": true})
 

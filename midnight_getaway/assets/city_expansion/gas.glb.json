@@ -1,0 +1,17 @@
+{
+  "source": "/Users/michaellast/models/city-building/Meshy_AI_Midnight_EconoGas_20261114_texture.glb",
+  "source_sha256": "e49a60229c018db75d0611e7a1f2743793b8f9e7e23fef8badfa4a6144061f26",
+  "output_sha256": "a2187689042d48b252d0013a840ff7636934262533c85f425c39cd0ccf51cf83",
+  "source_triangles": 439162,
+  "triangles": 15998,
+  "texture_limit": 2048,
+  "bytes": 1579664,
+  "boundary_edges": 4,
+  "nonmanifold_edges": 2,
+  "reskin": false,
+  "dimensions": [
+    1.8654892444610596,
+    1.9026411771774292,
+    0.5946168899536133
+  ]
+}

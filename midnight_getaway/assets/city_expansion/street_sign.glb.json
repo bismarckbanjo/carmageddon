@@ -1,0 +1,17 @@
+{
+  "source": "/Users/michaellast/models/roads/Meshy_AI_Maple_Street_Sign_20261113_texture.glb",
+  "source_sha256": "db8441e7ce7d109bc2d869c824ad0886005f46879c5c8672c4a852c8487cdc6d",
+  "output_sha256": "5beb447541b441c41d31aeac82b71232d65269233b129560a5a3d79f823c3c2d",
+  "source_triangles": 359724,
+  "triangles": 1800,
+  "texture_limit": 512,
+  "bytes": 160960,
+  "boundary_edges": 0,
+  "nonmanifold_edges": 0,
+  "reskin": false,
+  "dimensions": [
+    0.8464968204498291,
+    0.5414212346076965,
+    1.9025540351867676
+  ]
+}

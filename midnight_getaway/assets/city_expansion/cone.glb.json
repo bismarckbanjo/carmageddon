@@ -1,0 +1,17 @@
+{
+  "source": "/Users/michaellast/models/roads/Meshy_AI_Traffic_Cone_20261113_texture.glb",
+  "source_sha256": "f65e7ef71e02608163f8f4af4145f9ba613b1df46db20c21b5d8c4f12253d74a",
+  "output_sha256": "f36c3cc0814030412399ee554dbecd85e561902217fc0c401b180595096a9784",
+  "source_triangles": 110716,
+  "triangles": 1800,
+  "texture_limit": 512,
+  "bytes": 117224,
+  "boundary_edges": 0,
+  "nonmanifold_edges": 0,
+  "reskin": false,
+  "dimensions": [
+    1.1821554899215698,
+    1.1817083358764648,
+    1.9023792743682861
+  ]
+}

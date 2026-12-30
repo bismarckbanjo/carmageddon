@@ -1,0 +1,111 @@
+[
+  {
+    "id": "brownstone",
+    "source": "/Users/michaellast/models/city-building/Meshy_AI_Fire_Escape_Brownstone_20261114_texture.glb",
+    "triangles": 16000,
+    "texture": 2048
+  },
+  {
+    "id": "brick_apartments",
+    "source": "/Users/michaellast/models/city-building/Meshy_AI_Brick_Apartment_Building_Model_20261114_texture.glb",
+    "triangles": 16000,
+    "texture": 2048
+  },
+  {
+    "id": "deli",
+    "source": "/Users/michaellast/models/city-building/Meshy_AI_Rooftop_Tenement_Deli_20260910_texture.glb",
+    "triangles": 16000,
+    "texture": 2048,
+    "reskin": true
+  },
+  {
+    "id": "cafe",
+    "source": "/Users/michaellast/models/city-building/Meshy_AI_vintage_cafe_remesh_30k_20261106_texture_remesh_tri.glb",
+    "triangles": 16000,
+    "texture": 2048
+  },
+  {
+    "id": "corner",
+    "source": "/Users/michaellast/models/city-building/Meshy_AI_urban_corner_building_30k_20261031_texture_remesh_tri.glb",
+    "triangles": 16000,
+    "texture": 2048
+  },
+  {
+    "id": "gas",
+    "source": "/Users/michaellast/models/city-building/Meshy_AI_Midnight_EconoGas_20261114_texture.glb",
+    "triangles": 16000,
+    "texture": 2048
+  },
+  {
+    "id": "warehouse",
+    "source": "/Users/michaellast/models/city-building/Meshy_AI_industrial_poi_warehouse_3d_20261212_image-to-3d-texture.glb",
+    "triangles": 16000,
+    "texture": 2048
+  },
+  {
+    "id": "pizzeria",
+    "source": "/Users/michaellast/models/city-building/Meshy_AI_mafia_pizzeria_building_3d_20261121_image-to-3d-texture.glb",
+    "triangles": 16000,
+    "texture": 2048
+  },
+  {
+    "id": "tower",
+    "source": "/Users/michaellast/models/city-building/Meshy_AI_modern_city_highrise_3d_20261213_image-to-3d-texture.glb",
+    "triangles": 16000,
+    "texture": 2048
+  },
+  {
+    "id": "hospital",
+    "source": "/Users/michaellast/models/city-building/Meshy_AI_modern_large_hospital_3d_20261213_image-to-3d-texture.glb",
+    "triangles": 16000,
+    "texture": 2048
+  },
+  {
+    "id": "auto_shop",
+    "source": "/Users/michaellast/models/city-building/Meshy_AI_auto_shop_building_20260911_image-to-3d-texture.glb",
+    "triangles": 16000,
+    "texture": 2048
+  },
+  {
+    "id": "liquor",
+    "source": "/Users/michaellast/models/city-building/Meshy_AI_Corner_Liquor_Store_20261208_texture.glb",
+    "triangles": 16000,
+    "texture": 2048
+  },
+  {
+    "id": "stop",
+    "source": "/Users/michaellast/models/roads/Meshy_AI_Stop_Sign_20261113_texture.glb",
+    "triangles": 1800,
+    "texture": 512
+  },
+  {
+    "id": "speed",
+    "source": "/Users/michaellast/models/roads/Meshy_AI_Speed_Limit_30_Sign_20261113_texture.glb",
+    "triangles": 1800,
+    "texture": 512
+  },
+  {
+    "id": "signal",
+    "source": "/Users/michaellast/models/roads/Meshy_AI_Traffic_Light_20261113_texture.glb",
+    "triangles": 1800,
+    "texture": 512
+  },
+  {
+    "id": "cone",
+    "source": "/Users/michaellast/models/roads/Meshy_AI_Traffic_Cone_20261113_texture.glb",
+    "triangles": 1800,
+    "texture": 512
+  },
+  {
+    "id": "barrier",
+    "source": "/Users/michaellast/models/roads/Meshy_AI_Road_Barrier_20261113_texture.glb",
+    "triangles": 1800,
+    "texture": 512
+  },
+  {
+    "id": "street_sign",
+    "source": "/Users/michaellast/models/roads/Meshy_AI_Maple_Street_Sign_20261113_texture.glb",
+    "triangles": 1800,
+    "texture": 512
+  }
+]
